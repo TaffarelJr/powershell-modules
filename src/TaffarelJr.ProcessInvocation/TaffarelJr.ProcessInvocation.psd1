@@ -5,7 +5,7 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'Hides what a message could leak, so a message, a command line or a line a command printed can be shown safely: the credential a URL carries, and any secret value you name.'
+    Description       = 'Runs external commands such as git with their output captured, returning the outcome instead of throwing when one fails, and hides URL credentials and secret values in what a message could leak.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
@@ -13,6 +13,7 @@
     FunctionsToExport = @(
         'Hide-MaskedValue'
         'Hide-UrlCredential'
+        'Invoke-NativeRead'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()
@@ -20,7 +21,10 @@
 
     PrivateData       = @{
         PSData = @{
-            Tags         = @('Credential', 'Mask', 'PSEdition_Core', 'Secret', 'Url')
+            Tags         = @(
+                'Credential', 'ExitCode', 'Invoke', 'Mask', 'NativeCommand', 'Process', 'PSEdition_Core', 'Secret',
+                'Stderr', 'Url'
+            )
             ProjectUri   = 'https://github.com/TaffarelJr/powershell-modules'
             LicenseUri   = 'https://github.com/TaffarelJr/powershell-modules/blob/main/LICENSE'
             ReleaseNotes = 'https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.ProcessInvocation/CHANGELOG.md'
