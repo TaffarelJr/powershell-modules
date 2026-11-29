@@ -1,8 +1,9 @@
 # TaffarelJr.ProcessInvocation
 
-Hides what a message could leak,
-so a message, a command line, or a line a command printed
-can be shown safely:
+Runs an external command with its output captured,
+reporting what happened instead of throwing
+when the command fails,
+and hides what a message could leak:
 the credential a URL carries,
 and any secret value you name.
 
@@ -21,6 +22,35 @@ Requires PowerShell 7.6 or later.
 ```powershell
 Import-Module TaffarelJr.ProcessInvocation
 
+$read = Invoke-NativeRead -Command 'git' -Argument @('rev-parse', '--show-toplevel')
+$read.Ok        # True inside a repository, False outside one
+$read.Output    # one string per line git printed: the repository's folder
+```
+
+`Invoke-NativeRead` never throws for what the command does.
+It returns a hashtable with `Ok`, `Started`, `ExitCode`, `Output`,
+`ErrorOutput`, and `TimedOut`:
+`Started` is false only when the command could not be run at all,
+and then `ExitCode` is 127 and `Output` holds the reason.
+
+```powershell
+$read = Invoke-NativeRead -Command 'git' -Argument @('rev-parse', '--show-toplevel') -SeparateStderr
+if (-not $read.Started) {
+    throw 'git is not installed.'
+}
+
+$root = if ($read.Ok) { $read.Output[0] }
+```
+
+`-SeparateStderr` keeps stderr out of `Output`,
+for a command whose output you parse.
+`-StdIn` pipes text to the command instead of putting it in its arguments,
+and `-WorkingDirectory` says where it runs.
+
+To show a message that may hold a URL a caller gave,
+hide its credential first:
+
+```powershell
 $url = 'https://x-access-token:SENTINEL_TOKEN@github.com/o/r'
 Hide-UrlCredential -Text "Cloning $url"
 
@@ -65,6 +95,49 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
 
 ## Good to know
 
+- `Invoke-NativeRead` reports a command that cannot be started as `Started`
+  false with `ExitCode` 127, the shell's own "command not found",
+  and the reason as its only output.
+  A command that ran and failed is started, with its own exit code.
+- What the command printed comes back exactly as printed.
+  Run it through `Hide-UrlCredential`, a line at a time,
+  and `Hide-MaskedValue`, before showing it.
+  `-Mask` hides values in the verbose line and in the message of a refused
+  `-WorkingDirectory`, and does not change what the command returns.
+- `-Argument` is also accepted as `-Arguments`.
+  The arguments of a PowerShell function, cmdlet, or script are positional:
+  `@('-Y', 'why')` binds `-Y` as the first positional value,
+  not as the parameter `-Y`.
+- A function or alias with the command's name runs ahead of an executable,
+  as it would at the prompt, and a script file or a batch file runs too.
+  A PowerShell function gets no pipeline input unless `-StdIn` is given,
+  so it binds as it would called directly.
+- A wildcard character in `-Command` is part of the name:
+  only a command of exactly that name,
+  or a file at exactly that path, is run,
+  never another one the name would match as a pattern.
+- A relative `-Command` is looked up where the command runs:
+  in `-WorkingDirectory` when one is given.
+  A relative `-WorkingDirectory` is relative to PowerShell's location.
+  A working directory that does not exist is reported as a command
+  that could not be started.
+  One on another provider, such as `Env:\`, is refused with a throw.
+- The command never reads the console.
+  Without `-StdIn` its input is already at its end,
+  so a tool that asks a question gets no answer
+  instead of waiting, unseen, for one.
+  `-StdIn` goes as UTF-8 with no byte order mark, ended with one newline,
+  whatever `$OutputEncoding` the caller has.
+- Merged output keeps the order the lines arrived in.
+- `$LASTEXITCODE` is reset to 0 before `Invoke-NativeRead` returns,
+  so a tolerated failure does not leave a phantom for a later check.
+  The caller's `$PSNativeCommandUseErrorActionPreference`,
+  `$PSNativeCommandArgumentPassing`, and `$OutputEncoding` are not changed.
+- `-Verbose` writes the command line to the verbose stream before the command
+  runs, with the credential a URL carries and the `-Mask` values hidden.
+  What goes to `-StdIn` is never shown.
+  A caller's own `-Verbose`, or its `$VerbosePreference`,
+  reaches the call even from another module.
 - A credential is `USER:PASSWORD@` with or without a scheme,
   a user name or token alone after `://`,
   or, in text with no scheme,
@@ -121,10 +194,18 @@ run `Get-Help <FunctionName> -Full` for its parameters and examples.
 A failing call is a terminating error for that call:
 the function stops where it failed,
 also under `-ErrorAction SilentlyContinue` and `Ignore`.
-The one failure of the module's own is a `SecureString` given as `-Mask`.
+The failures of the module's own are a `SecureString` given as `-Mask`
+and a `-WorkingDirectory` that is not a folder on disk.
+An error raised by a PowerShell function or script run as the command
+ends the call too, as calling it directly would.
+Nothing the command itself does makes `Invoke-NativeRead` throw:
+a non-zero exit and a command that cannot be started,
+including a blank command name,
+are reported in the result.
 The rest are PowerShell's own binding errors:
 `-Text` given an array,
-or no text given at all.
+no text given at all,
+or an empty `-Command`.
 A piped object that is not a string becomes the string PowerShell shows for it,
 as in `@{A=1}`, and is then hidden as text.
 
