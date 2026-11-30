@@ -12,7 +12,9 @@ The format follows [Keep a Changelog][changelog], and the module follows
   throws, saying what was being attempted and why it failed, when it does not
   succeed. `Invoke-NativeRead` runs one and reports whether it worked, whether
   it started, its exit code, and what it printed, instead of throwing when it
-  fails. `Hide-UrlCredential` replaces the
+  fails. Output is decoded as UTF-8 and the console's code pages are pinned to
+  UTF-8 for the call. An argument that cmd.exe would act on is refused for a
+  batch file, and a `--%` argument is refused for a program. `Hide-UrlCredential` replaces the
   credential a URL carries in any text with `***`, in time that grows with the
   length of the text, and `Hide-MaskedValue` replaces each value you name, the
   longest first, so a secret that is not part of a URL can be hidden too.
