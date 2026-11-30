@@ -52,6 +52,6 @@ function Assert-BatchFileArgument {
         throw "Argument $($index + 1) for the batch file '$shown' holds one of "" & | < > ^ %." +
         ' cmd.exe parses a batch file''s arguments again, where those characters would run commands,' +
         ' redirect, or expand variables.' +
-        ' Call the program''s real .exe instead, or pass the value through -StdIn or a file.'
+        ' Call the program''s real .exe instead, or pass the value through -StdIn, -Environment, or a file.'
     }
 }
