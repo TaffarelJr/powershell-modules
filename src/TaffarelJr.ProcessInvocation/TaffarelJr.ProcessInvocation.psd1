@@ -5,7 +5,7 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'Runs external commands such as git with their output captured, throwing a clear error when one fails or returning the outcome instead, and hides URL credentials and secret values in what a message could leak.'
+    Description       = 'Runs external commands such as git with their output captured, optionally with an environment of their own and a time limit, throwing a clear error when one fails or returning the outcome instead, and hides URL credentials and secret values in what a message could leak.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
@@ -23,8 +23,8 @@
     PrivateData       = @{
         PSData = @{
             Tags         = @(
-                'Credential', 'ExitCode', 'Invoke', 'Mask', 'NativeCommand', 'Process', 'PSEdition_Core', 'Secret',
-                'Stderr', 'Url'
+                'Credential', 'Environment', 'ExitCode', 'Invoke', 'Mask', 'NativeCommand',
+                'Process', 'PSEdition_Core', 'Secret', 'Stderr', 'Timeout', 'Url'
             )
             ProjectUri   = 'https://github.com/TaffarelJr/powershell-modules'
             LicenseUri   = 'https://github.com/TaffarelJr/powershell-modules/blob/main/LICENSE'
