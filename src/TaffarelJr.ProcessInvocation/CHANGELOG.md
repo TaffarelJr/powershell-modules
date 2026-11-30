@@ -12,12 +12,16 @@ The format follows [Keep a Changelog][changelog], and the module follows
   throws, saying what was being attempted and why it failed, when it does not
   succeed. `Invoke-NativeRead` runs one and reports whether it worked, whether
   it started, its exit code, and what it printed, instead of throwing when it
-  fails. Output is decoded as UTF-8 and the console's code pages are pinned to
-  UTF-8 for the call. An argument that cmd.exe would act on is refused for a
-  batch file, and a `--%` argument is refused for a program. `Hide-UrlCredential` replaces the
-  credential a URL carries in any text with `***`, in time that grows with the
-  length of the text, and `Hide-MaskedValue` replaces each value you name, the
-  longest first, so a secret that is not part of a URL can be hidden too.
+  fails. Both take `-Environment`, variables set for the command alone, and
+  `-TimeoutSeconds`, which bounds the whole call and kills the command along
+  with the processes it started; a call that times out is reported with exit
+  code 124. Output is decoded as UTF-8 and the console's code pages are pinned
+  to UTF-8 for the call. An argument that cmd.exe would act on is refused for a
+  batch file, and a `--%` argument is refused for a program that is not run
+  directly. `Hide-UrlCredential` replaces the credential a URL carries in any
+  text with `***`, in time that grows with the length of the text, and
+  `Hide-MaskedValue` replaces each value you name, the longest first, so a
+  secret that is not part of a URL can be hidden too.
 
 <!-- Public URIs (alphabetical) -->
 
