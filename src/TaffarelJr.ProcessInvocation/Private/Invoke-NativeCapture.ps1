@@ -1,5 +1,5 @@
+using namespace System.Collections
 using namespace System.Management.Automation
-using namespace System.Text
 
 function Invoke-NativeCapture {
     <#
@@ -16,9 +16,9 @@ function Invoke-NativeCapture {
         parses stdout and cannot have a warning in it. A blank line on stderr
         stays a blank line.
 
-        The command never reads the console: with no -StdIn its input is
-        already at its end, so a tool that asks a question reads no answer
-        instead of waiting, unseen, for one.
+        The command never reads the console: with no -StdIn its input is already
+        at its end, so a tool that asks a question reads no answer instead of
+        waiting, unseen, for one.
 
         Output is decoded as UTF-8, and the console's code pages are pinned to
         UTF-8 for the call, so a tool that writes to the console's code page
@@ -26,29 +26,26 @@ function Invoke-NativeCapture {
 
         An argument that cmd.exe would act on is refused for a batch file, and
         an argument that is exactly --% is refused for a program, because
-        PowerShell drops it.
+        PowerShell drops it, unless the program is run directly.
 
-        The caller's own state must not reach the command, so four things are
-        pinned for the call: $LASTEXITCODE, which a command that is a function
-        or alias never sets, so a stale value would be read as its result;
-        $PSNativeCommandUseErrorActionPreference, which would turn a reported
-        failure into a throw; $PSNativeCommandArgumentPassing, which would
-        drop empty arguments and strip quotes; and $OutputEncoding, which would
-        encode -StdIn as the caller's profile chose, a byte-order mark
-        included. $LASTEXITCODE is left holding the command's exit code.
+        -Environment and -TimeoutSeconds are what PowerShell's call operator
+        cannot do, so a call using either goes to Invoke-NativeProcess, which
+        runs the program directly: it must be an executable, not a PowerShell
+        function, alias, or script.
 
-        A command that cannot be started at all - not found, not executable,
-        or no such working directory - is reported rather than thrown, so each
-        caller decides what that means: Started is $false, ExitCode is 127 (the
-        shell's own "command not found"), and Output is the reason, with any
-        credential a URL in it carries hidden.
+        A command that cannot be started at all, whether not found, not
+        executable, or in no such working directory, is reported rather than
+        thrown, so each caller decides what that means: Started is $false,
+        ExitCode is 127 (the shell's own "command not found"), and Output is the
+        reason, with any credential a URL in it carries hidden.
 
-        It is the one place every call passes through, so it is where the
-        command line is written to the verbose stream, before anything runs.
-        What it returns is not masked: each caller decides what to show.
+        It is the one place every call passes through, so it is where the command
+        line is written to the verbose stream, before anything runs. What it
+        returns is not masked: each caller decides what to show.
     .PARAMETER Command
-        The command to run. A PowerShell function or alias of the same name
-        runs ahead of an executable, as it would typed at the prompt.
+        The command to run. Through the call operator a PowerShell function or
+        alias of the same name runs ahead of an executable, as it would typed at
+        the prompt.
     .PARAMETER Arguments
         One element for each argument.
     .PARAMETER StdIn
@@ -56,6 +53,11 @@ function Invoke-NativeCapture {
         newline.
     .PARAMETER WorkingDirectory
         The folder to run in.
+    .PARAMETER Environment
+        Variables set for the command alone. Runs the command directly.
+    .PARAMETER TimeoutSeconds
+        How long the whole call may take before the command is killed. Runs the
+        command directly.
     .PARAMETER SeparateStderr
         Returns stderr as ErrorOutput instead of merging it into Output.
     .PARAMETER Mask
@@ -79,10 +81,16 @@ function Invoke-NativeCapture {
 
         [string]$WorkingDirectory,
 
+        [IDictionary]$Environment,
+
+        [int]$TimeoutSeconds,
+
         [switch]$SeparateStderr,
 
         [string[]]$Mask
     )
+
+    Assert-NativeEnvironment -Environment $Environment
 
     $verbose = @{
         Command   = $Command
@@ -111,60 +119,45 @@ function Invoke-NativeCapture {
     }
 
     try {
-        $resolved = Find-NativeCommand -Command $Command
+        $isDirect = $Environment -or $TimeoutSeconds -gt 0
+        $resolved = Find-NativeCommand -Command $Command -ApplicationOnly:$isDirect
 
         Assert-BatchFileArgument -Command $resolved -Arguments $Arguments
-        Assert-StopParsingArgument -Command $resolved -Arguments $Arguments
+        if (-not $isDirect) {
+            Assert-StopParsingArgument -Command $resolved -Arguments $Arguments
+        }
 
-        $global:LASTEXITCODE = 0
-        $PSNativeCommandUseErrorActionPreference = $false
-        $PSNativeCommandArgumentPassing = if ($IsWindows) { 'Windows' } else { 'Standard' }
-        $OutputEncoding = [UTF8Encoding]::new($false)
+        if ($isDirect) {
+            $direct = @{
+                Command        = $Command
+                Resolved       = $resolved
+                Arguments      = $Arguments
+                SeparateStderr = $SeparateStderr
+            }
+            foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds') {
+                if ($PSBoundParameters.ContainsKey($name)) {
+                    $direct[$name] = $PSBoundParameters[$name]
+                }
+            }
 
-        $isPowerShellCommand = $resolved -is [FunctionInfo] -or
-        $resolved -is [CmdletInfo] -or
-        $resolved -is [ExternalScriptInfo]
-        $isPiped = $PSBoundParameters.ContainsKey('StdIn') -or -not $isPowerShellCommand
-        $piped = @()
+            return Invoke-NativeDirect @direct
+        }
+
+        $run = @{
+            Command        = $Command
+            Resolved       = $resolved
+            Arguments      = $Arguments
+            SeparateStderr = $SeparateStderr
+        }
         if ($PSBoundParameters.ContainsKey('StdIn')) {
-            $piped = @($StdIn)
+            $run.StdIn = $StdIn
         }
 
-        $target = $Command
-        if ($null -ne $resolved) {
-            $target = $resolved
-        }
-
-        Enter-Utf8Console
-        try {
-            if ($isPiped) {
-                $items = $piped | & $target @Arguments 2>&1
-            }
-            else {
-                $items = & $target @Arguments 2>&1
-            }
-
-            $exitCode = $LASTEXITCODE
-        }
-        catch [CommandNotFoundException], [ApplicationFailedException] {
-            $reason = @($_.Exception.Message -split '\r?\n' | Hide-UrlCredential)
-            return Get-NotStartedResult -Reason $reason
-        }
-        finally {
-            Exit-Utf8Console
-        }
+        return Invoke-NativeOperator @run
     }
     finally {
         if ($location) {
             Pop-Location
         }
     }
-
-    $outcome = @{
-        Item           = @($items)
-        ExitCode       = $exitCode
-        SeparateStderr = $SeparateStderr
-    }
-
-    return ConvertTo-NativeResult @outcome
 }

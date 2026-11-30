@@ -30,6 +30,7 @@ function Assert-StopParsingArgument {
     $position = [Array]::IndexOf($Arguments, '--%')
     if ($position -ge 0 -and $Command -is [ApplicationInfo]) {
         throw "Argument $($position + 1) is '--%', which PowerShell drops from a program's arguments" +
-        ' through the call operator, even quoted.'
+        ' through the call operator, even quoted.' +
+        ' Give -TimeoutSeconds or -Environment, which run the program directly and pass it as it is.'
     }
 }

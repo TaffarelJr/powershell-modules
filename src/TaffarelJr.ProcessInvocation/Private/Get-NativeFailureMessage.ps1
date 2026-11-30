@@ -23,6 +23,8 @@ function Get-NativeFailureMessage {
         The arguments it was given.
     .PARAMETER Result
         What Invoke-NativeCapture returned.
+    .PARAMETER TimeoutSeconds
+        The limit the call was given, for the message of a call that timed out.
     .PARAMETER Mask
         Values to hide, as Hide-MaskedValue takes them.
     .OUTPUTS
@@ -44,6 +46,8 @@ function Get-NativeFailureMessage {
         [Parameter(Mandatory)]
         [hashtable]$Result,
 
+        [int]$TimeoutSeconds,
+
         [string[]]$Mask
     )
 
@@ -58,7 +62,12 @@ function Get-NativeFailureMessage {
     }
 
     $call = Format-NativeCommandLine -Command $Command -Arguments $Arguments -Mask $Mask
-    $message = "$shownActivity failed: $call (exit $($Result.ExitCode))"
+    $reason = "exit $($Result.ExitCode)"
+    if ($Result.TimedOut) {
+        $reason = "timed out after $TimeoutSeconds seconds"
+    }
+
+    $message = "$shownActivity failed: $call ($reason)"
 
     $lines = @(@($Result.Output) + @($Result.ErrorOutput))
     $printed = @($lines | Hide-MaskedValue -Mask $Mask | Hide-UrlCredential)
