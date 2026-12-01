@@ -1,6 +1,7 @@
 # TaffarelJr.ProcessInvocation
 
 Runs an external command with its output captured,
+optionally with an environment of its own and a time limit,
 throwing a clear error when it fails,
 or reporting what happened instead,
 and hides what a message could leak:
@@ -65,6 +66,25 @@ for a command whose output you parse.
 `-StdIn` pipes text to the command instead of putting it in its arguments,
 and `-WorkingDirectory` says where it runs.
 
+`-Environment` sets variables for the command alone,
+and a `$null` value removes one.
+`-TimeoutSeconds` bounds the whole call:
+when the time is up the command is killed,
+along with the processes it started,
+and `Invoke-NativeRead` returns `TimedOut` true, `Ok` false, and `ExitCode` 124,
+with what the command had printed by then.
+`Invoke-NativeCommand` throws instead:
+`ACTIVITY failed: COMMAND (timed out after N seconds)`.
+Either one runs the command directly, so it must be an executable.
+
+```powershell
+$read = Invoke-NativeRead -Command 'git' -Argument @('fetch', 'origin') `
+    -Environment @{ GIT_TERMINAL_PROMPT = '0' } -TimeoutSeconds 60
+if ($read.TimedOut) {
+    Write-Warning 'git fetch took longer than a minute.'
+}
+```
+
 To show a message that may hold a URL a caller gave,
 hide its credential first:
 
@@ -119,7 +139,7 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
   each on its own, so an `@` in one cannot hide another.
   A secret that is not part of a URL is shown as it is
   unless `-Mask` names it,
-  and it belongs in `-StdIn` where the tool allows.
+  and it belongs in `-StdIn` or `-Environment` where the tool allows.
   `-Mask` hides each value wherever the message shows it,
   and does not change what the command returns,
   or what an error raised by a PowerShell function run as the command says.
@@ -130,7 +150,8 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
   cannot end up in what you parse.
   The failure message still shows stderr.
 - `$LASTEXITCODE` is left holding the command's exit code
-  after a failure of `Invoke-NativeCommand`, and 0 after a success.
+  after a failure of `Invoke-NativeCommand`, 124 after a timeout,
+  and 0 after a success.
 - `Invoke-NativeRead` reports a command that cannot be started as `Started`
   false with `ExitCode` 127, the shell's own "command not found",
   and the reason as its only output.
@@ -148,6 +169,21 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
   as it would at the prompt, and a script file or a batch file runs too.
   A PowerShell function gets no pipeline input unless `-StdIn` is given,
   so it binds as it would called directly.
+  With `-Environment` or `-TimeoutSeconds` only an executable is run:
+  a function, alias, cmdlet, or script file is reported as a command
+  that could not be started.
+- `-TimeoutSeconds` takes 1 to 86400.
+  It covers writing `-StdIn`, the command itself,
+  and reading its output to the end,
+  which a process the command started can hold open after the command exits.
+  The processes the command started are killed with it,
+  but one whose own parent has already exited cannot be found
+  and keeps running;
+  the call gives up on the output it holds open after a short grace.
+  A name given to `-Environment` that is empty, blank,
+  or holds `=` is refused with a throw,
+  with a credential in it hidden.
+  The values of `-Environment` are never shown.
 - A wildcard character in `-Command` is part of the name:
   only a command of exactly that name,
   or a file at exactly that path, is run,
@@ -178,19 +214,23 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
   because there those characters would run commands, redirect,
   or expand variables, and the arguments are joined into one command line,
   so a `%` in one can pair with a `%` in the next.
-  Call the program's real `.exe`, or pass the value through `-StdIn` or a file.
+  Call the program's real `.exe`,
+  or pass the value through `-StdIn`, `-Environment`, or a file.
   Other commands get every one of those characters as they are.
 - An argument that is exactly `--%` is refused for a program,
   because PowerShell drops it there even quoted.
-  A PowerShell function, cmdlet, or script gets it as it is.
+  A PowerShell function, cmdlet, or script gets it as it is,
+  and so does a program run with `-Environment` or `-TimeoutSeconds`.
 - Merged output keeps the order the lines arrived in.
+  With `-Environment` or `-TimeoutSeconds` the command is a process of its own,
+  and merged output is all of stdout followed by all of stderr.
 - `$LASTEXITCODE` is reset to 0 before `Invoke-NativeRead` returns,
   so a tolerated failure does not leave a phantom for a later check.
   The caller's `$PSNativeCommandUseErrorActionPreference`,
   `$PSNativeCommandArgumentPassing`, and `$OutputEncoding` are not changed.
 - `-Verbose` writes the command line to the verbose stream before the command
   runs, with the credential a URL carries and the `-Mask` values hidden.
-  What goes to `-StdIn` is never shown.
+  What goes to `-StdIn`, and the values of `-Environment`, are never shown.
   A caller's own `-Verbose`, or its `$VerbosePreference`,
   reaches the call even from another module.
 - A credential is `USER:PASSWORD@` with or without a scheme,
@@ -250,23 +290,26 @@ A failing call is a terminating error for that call:
 the function stops where it failed,
 also under `-ErrorAction SilentlyContinue` and `Ignore`.
 `Invoke-NativeCommand` throws when the command exits with a non-zero code,
-cannot be started, or runs in a working directory that does not exist,
+times out, cannot be started,
+or runs in a working directory that does not exist,
 and returns no output for a call that failed.
 The other failures of the module's own are a `SecureString` given as `-Mask`,
 a `-WorkingDirectory` that is not a folder on disk,
+an `-Environment` name that cannot be a variable's,
 an argument a batch file cannot be trusted with,
 and a `--%` argument given to a program.
-Both invokers refuse the last two before the command runs.
+Both invokers refuse the last three before the command runs.
 An error raised by a PowerShell function or script run as the command
 ends the call too, as calling it directly would.
 Nothing the command itself does makes `Invoke-NativeRead` throw:
-a non-zero exit and a command that cannot be started,
+a non-zero exit, a timeout, and a command that cannot be started,
 including a blank command name,
 are reported in the result.
 The rest are PowerShell's own binding errors:
 `-Text` given an array,
 no text given at all,
-or an empty `-Command`.
+an empty `-Command`,
+or a `-TimeoutSeconds` outside 1 to 86400.
 A piped object that is not a string becomes the string PowerShell shows for it,
 as in `@{A=1}`, and is then hidden as text.
 

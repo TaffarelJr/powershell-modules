@@ -1,3 +1,5 @@
+using namespace System.Collections
+
 function Invoke-NativeRead {
     <#
     .SYNOPSIS
@@ -27,7 +29,9 @@ function Invoke-NativeRead {
         already at its end, so a tool that asks a question reads no answer
         instead of waiting, unseen, for one.
 
-        Merged output keeps the order the lines arrived in. Resets
+        Merged output keeps the order the lines arrived in. With -Environment or
+        -TimeoutSeconds the command runs as a process of its own, and merged
+        output is then all of stdout followed by all of stderr. Resets
         $LASTEXITCODE to 0 before returning, so a tolerated failure does not
         leave a phantom behind for a later, unrelated check to trip on.
 
@@ -58,6 +62,19 @@ function Invoke-NativeRead {
         HKCU:\Software or Env:\, is refused with a throw naming it. A relative
         one is relative to PowerShell's current location, which is also where
         the command runs when this is left out.
+    .PARAMETER Environment
+        Variables set for the command alone, over a copy of this process's; a
+        $null value removes one. A name that is empty, blank, or contains '='
+        cannot be a variable's and is refused with a throw. The command is then
+        run directly, so it must be an executable, not a PowerShell function,
+        alias, or script.
+    .PARAMETER TimeoutSeconds
+        How long the whole call may take before the command is killed, along
+        with the processes it started; one whose own parent has already exited
+        cannot be found and keeps running, and the call gives up on the output
+        it holds open after a short grace. Like -Environment, it runs the
+        command directly. A call that times out reports Ok as false, TimedOut as true, and ExitCode 124, the code GNU
+        timeout uses, with whatever the command had printed by then.
     .PARAMETER SeparateStderr
         Returns stderr as ErrorOutput instead of merging it into Output.
     .PARAMETER Mask
@@ -116,6 +133,11 @@ function Invoke-NativeRead {
 
         [string]$WorkingDirectory,
 
+        [IDictionary]$Environment,
+
+        [ValidateRange(1, 86400)]
+        [int]$TimeoutSeconds,
+
         [switch]$SeparateStderr,
 
         [object[]]$Mask
@@ -138,7 +160,7 @@ function Invoke-NativeRead {
         SeparateStderr = $SeparateStderr
         Mask           = $masks
     }
-    foreach ($name in 'StdIn', 'WorkingDirectory') {
+    foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
             $capture[$name] = $PSBoundParameters[$name]
         }

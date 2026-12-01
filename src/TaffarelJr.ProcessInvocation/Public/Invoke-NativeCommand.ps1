@@ -1,3 +1,5 @@
+using namespace System.Collections
+
 function Invoke-NativeCommand {
     <#
     .SYNOPSIS
@@ -62,6 +64,18 @@ function Invoke-NativeCommand {
         HKCU:\Software or Env:\, is refused with a throw naming it. A relative
         one is relative to PowerShell's current location, which is also where
         the command runs when this is left out.
+    .PARAMETER Environment
+        Variables set for the command alone, over a copy of this process's; a
+        $null value removes one. A name that is empty, blank, or contains '='
+        cannot be a variable's and is refused with a throw. The command is then
+        run directly, so it must be an executable, not a PowerShell function,
+        alias, or script.
+    .PARAMETER TimeoutSeconds
+        How long the whole call may take before the command is killed, along
+        with the processes it started, and the call throws; one whose own
+        parent has already exited cannot be found and keeps running, and the
+        call gives up on the output it holds open after a short grace. Like
+        -Environment, it runs the command directly.
     .PARAMETER SeparateStderr
         Returns only stdout, so a warning on stderr cannot end up in what the
         caller parses. Stderr still appears in a failure message.
@@ -126,6 +140,11 @@ function Invoke-NativeCommand {
 
         [string]$WorkingDirectory,
 
+        [IDictionary]$Environment,
+
+        [ValidateRange(1, 86400)]
+        [int]$TimeoutSeconds,
+
         [switch]$SeparateStderr,
 
         [object[]]$Mask
@@ -148,20 +167,23 @@ function Invoke-NativeCommand {
         SeparateStderr = $SeparateStderr
         Mask           = $masks
     }
-    foreach ($name in 'StdIn', 'WorkingDirectory') {
+    foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
             $capture[$name] = $PSBoundParameters[$name]
         }
     }
 
     $result = Invoke-NativeCapture @capture
-    if (-not $result.Started -or $result.ExitCode -ne 0) {
+    if (-not $result.Started -or $result.TimedOut -or $result.ExitCode -ne 0) {
         $failure = @{
             Activity  = $Activity
             Command   = $Command
             Arguments = $Argument
             Result    = $result
             Mask      = $masks
+        }
+        if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) {
+            $failure.TimeoutSeconds = $TimeoutSeconds
         }
 
         throw (Get-NativeFailureMessage @failure)
