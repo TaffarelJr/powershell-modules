@@ -5,12 +5,13 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'Hides the credential a URL carries in any text, so a message, a command line or a line a command printed can be shown without leaking it.'
+    Description       = 'Hides what a message could leak, so a message, a command line or a line a command printed can be shown safely: the credential a URL carries, and any secret value you name.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
 
     FunctionsToExport = @(
+        'Hide-MaskedValue'
         'Hide-UrlCredential'
     )
     CmdletsToExport   = @()

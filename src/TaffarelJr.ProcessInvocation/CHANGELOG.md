@@ -9,7 +9,9 @@ The format follows [Keep a Changelog][changelog], and the module follows
 
 - Initial release: hiding what a message could leak. `Hide-UrlCredential`
   replaces the credential a URL carries in any text with `***`, in time that
-  grows with the length of the text.
+  grows with the length of the text, and `Hide-MaskedValue` replaces each value
+  you name, the longest first, so a secret that is not part of a URL can be
+  hidden too.
 
 <!-- Public URIs (alphabetical) -->
 
