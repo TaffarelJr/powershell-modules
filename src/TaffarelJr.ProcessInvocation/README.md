@@ -164,6 +164,25 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
   instead of waiting, unseen, for one.
   `-StdIn` goes as UTF-8 with no byte order mark, ended with one newline,
   whatever `$OutputEncoding` the caller has.
+- Output is decoded as UTF-8,
+  and the console's code pages are pinned to UTF-8 for the call,
+  so a tool that writes to the console's code page writes UTF-8,
+  and one that reads `-StdIn` through it reads UTF-8.
+  The code pages are put back when the last call that pinned them ends,
+  also when several calls overlap, as in `ForEach-Object -Parallel`.
+  A tool that always writes UTF-16 or a legacy code page comes back garbled.
+- A Windows batch file (`.cmd`, `.bat`) has its arguments parsed again
+  by cmd.exe.
+  An argument holding any of `"` `&` `|` `<` `>` `^` `%`,
+  even a single `%`, is refused with a throw,
+  because there those characters would run commands, redirect,
+  or expand variables, and the arguments are joined into one command line,
+  so a `%` in one can pair with a `%` in the next.
+  Call the program's real `.exe`, or pass the value through `-StdIn` or a file.
+  Other commands get every one of those characters as they are.
+- An argument that is exactly `--%` is refused for a program,
+  because PowerShell drops it there even quoted.
+  A PowerShell function, cmdlet, or script gets it as it is.
 - Merged output keeps the order the lines arrived in.
 - `$LASTEXITCODE` is reset to 0 before `Invoke-NativeRead` returns,
   so a tolerated failure does not leave a phantom for a later check.
@@ -233,8 +252,11 @@ also under `-ErrorAction SilentlyContinue` and `Ignore`.
 `Invoke-NativeCommand` throws when the command exits with a non-zero code,
 cannot be started, or runs in a working directory that does not exist,
 and returns no output for a call that failed.
-The other failures of the module's own are a `SecureString` given as `-Mask`
-and a `-WorkingDirectory` that is not a folder on disk.
+The other failures of the module's own are a `SecureString` given as `-Mask`,
+a `-WorkingDirectory` that is not a folder on disk,
+an argument a batch file cannot be trusted with,
+and a `--%` argument given to a program.
+Both invokers refuse the last two before the command runs.
 An error raised by a PowerShell function or script run as the command
 ends the call too, as calling it directly would.
 Nothing the command itself does makes `Invoke-NativeRead` throw:

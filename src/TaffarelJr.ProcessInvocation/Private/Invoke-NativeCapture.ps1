@@ -20,6 +20,14 @@ function Invoke-NativeCapture {
         already at its end, so a tool that asks a question reads no answer
         instead of waiting, unseen, for one.
 
+        Output is decoded as UTF-8, and the console's code pages are pinned to
+        UTF-8 for the call, so a tool that writes to the console's code page
+        writes UTF-8, and one that reads -StdIn through it reads UTF-8.
+
+        An argument that cmd.exe would act on is refused for a batch file, and
+        an argument that is exactly --% is refused for a program, because
+        PowerShell drops it.
+
         The caller's own state must not reach the command, so four things are
         pinned for the call: $LASTEXITCODE, which a command that is a function
         or alias never sets, so a stale value would be read as its result;
@@ -105,6 +113,9 @@ function Invoke-NativeCapture {
     try {
         $resolved = Find-NativeCommand -Command $Command
 
+        Assert-BatchFileArgument -Command $resolved -Arguments $Arguments
+        Assert-StopParsingArgument -Command $resolved -Arguments $Arguments
+
         $global:LASTEXITCODE = 0
         $PSNativeCommandUseErrorActionPreference = $false
         $PSNativeCommandArgumentPassing = if ($IsWindows) { 'Windows' } else { 'Standard' }
@@ -124,6 +135,7 @@ function Invoke-NativeCapture {
             $target = $resolved
         }
 
+        Enter-Utf8Console
         try {
             if ($isPiped) {
                 $items = $piped | & $target @Arguments 2>&1
@@ -137,6 +149,9 @@ function Invoke-NativeCapture {
         catch [CommandNotFoundException], [ApplicationFailedException] {
             $reason = @($_.Exception.Message -split '\r?\n' | Hide-UrlCredential)
             return Get-NotStartedResult -Reason $reason
+        }
+        finally {
+            Exit-Utf8Console
         }
     }
     finally {
