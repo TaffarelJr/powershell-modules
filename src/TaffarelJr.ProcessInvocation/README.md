@@ -1,8 +1,8 @@
 # TaffarelJr.ProcessInvocation
 
 Runs an external command with its output captured,
-reporting what happened instead of throwing
-when the command fails,
+throwing a clear error when it fails,
+or reporting what happened instead,
 and hides what a message could leak:
 the credential a URL carries,
 and any secret value you name.
@@ -22,12 +22,30 @@ Requires PowerShell 7.6 or later.
 ```powershell
 Import-Module TaffarelJr.ProcessInvocation
 
+$root = Invoke-NativeCommand -Activity 'Finding the repository' -Command 'git' `
+    -Argument @('rev-parse', '--show-toplevel')
+
 $read = Invoke-NativeRead -Command 'git' -Argument @('rev-parse', '--show-toplevel')
 $read.Ok        # True inside a repository, False outside one
 $read.Output    # one string per line git printed: the repository's folder
 ```
 
-`Invoke-NativeRead` never throws for what the command does.
+`Invoke-NativeCommand` returns the output, one line at a time,
+and throws when the command fails.
+The message says what was being attempted and why it failed:
+the command line, quoted so it can be pasted back into PowerShell,
+the exit code, and what the command printed.
+Wrap the call in `@()` to collect the lines as an array:
+one line, or none, would otherwise come back as a string or `$null`.
+
+```text
+Finding the repository failed: git rev-parse --show-toplevel (exit 128)
+fatal: not a git repository (or any of the parent directories): .git
+```
+
+Use it where a non-zero exit is an error.
+Where the failure is itself an answer, use `Invoke-NativeRead`,
+which never throws for what the command does.
 It returns a hashtable with `Ok`, `Started`, `ExitCode`, `Output`,
 `ErrorOutput`, and `TimedOut`:
 `Started` is false only when the command could not be run at all,
@@ -95,6 +113,24 @@ Hide-UrlCredential -Text (Hide-MaskedValue -Text $line -Mask 'SENTINEL_PASSWORD'
 
 ## Good to know
 
+- A failure of `Invoke-NativeCommand` hides the credential a URL carries,
+  as `Hide-UrlCredential` does, in the activity, in the command name,
+  in each word of the command line, and in each line the command printed,
+  each on its own, so an `@` in one cannot hide another.
+  A secret that is not part of a URL is shown as it is
+  unless `-Mask` names it,
+  and it belongs in `-StdIn` where the tool allows.
+  `-Mask` hides each value wherever the message shows it,
+  and does not change what the command returns,
+  or what an error raised by a PowerShell function run as the command says.
+- A command that cannot be started, or a `-WorkingDirectory` that does not
+  exist, is a failure of `Invoke-NativeCommand` too:
+  `ACTIVITY failed: could not run COMMAND (REASON)`.
+- `-SeparateStderr` returns only stdout, so a warning on stderr
+  cannot end up in what you parse.
+  The failure message still shows stderr.
+- `$LASTEXITCODE` is left holding the command's exit code
+  after a failure of `Invoke-NativeCommand`, and 0 after a success.
 - `Invoke-NativeRead` reports a command that cannot be started as `Started`
   false with `ExitCode` 127, the shell's own "command not found",
   and the reason as its only output.
@@ -194,7 +230,10 @@ run `Get-Help <FunctionName> -Full` for its parameters and examples.
 A failing call is a terminating error for that call:
 the function stops where it failed,
 also under `-ErrorAction SilentlyContinue` and `Ignore`.
-The failures of the module's own are a `SecureString` given as `-Mask`
+`Invoke-NativeCommand` throws when the command exits with a non-zero code,
+cannot be started, or runs in a working directory that does not exist,
+and returns no output for a call that failed.
+The other failures of the module's own are a `SecureString` given as `-Mask`
 and a `-WorkingDirectory` that is not a folder on disk.
 An error raised by a PowerShell function or script run as the command
 ends the call too, as calling it directly would.

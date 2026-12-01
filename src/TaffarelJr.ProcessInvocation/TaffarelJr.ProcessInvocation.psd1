@@ -5,7 +5,7 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'Runs external commands such as git with their output captured, returning the outcome instead of throwing when one fails, and hides URL credentials and secret values in what a message could leak.'
+    Description       = 'Runs external commands such as git with their output captured, throwing a clear error when one fails or returning the outcome instead, and hides URL credentials and secret values in what a message could leak.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
@@ -13,6 +13,7 @@
     FunctionsToExport = @(
         'Hide-MaskedValue'
         'Hide-UrlCredential'
+        'Invoke-NativeCommand'
         'Invoke-NativeRead'
     )
     CmdletsToExport   = @()
