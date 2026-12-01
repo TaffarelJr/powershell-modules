@@ -25,6 +25,7 @@ on:
         options:
           - ConsoleOutput
           - FileText
+          - ProcessInvocation
           - Tally
       version:
         description: A version to release instead of the one the commits give, MAJOR.MINOR.PATCH.
