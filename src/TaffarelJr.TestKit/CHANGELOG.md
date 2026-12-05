@@ -1,0 +1,22 @@
+# Changelog
+
+The format follows [Keep a Changelog][changelog], and the module follows
+[Semantic Versioning][semver].
+
+## [Unreleased]
+
+### Added
+
+- Initial release: test files written as plain scripts. `Assert-That` counts
+  and prints one case against a `$true` or `$false` condition, and says where
+  in the test file a failure was made. `Complete-TestRun` prints the count of
+  passed and failed cases and returns it as the exit code of the file, at most
+  255; a file that asserted nothing fails unless it says `-AllowEmpty`.
+  `Skip-TestRun` marks a file that is not running here. The count is kept for
+  the whole process, shared by every runspace, and survives importing the module
+  again.
+
+<!-- Public URIs (alphabetical) -->
+
+[changelog]: https://keepachangelog.com/en/1.1.0/
+[semver]: https://semver.org/spec/v2.0.0.html
