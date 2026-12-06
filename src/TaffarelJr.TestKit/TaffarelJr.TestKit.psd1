@@ -13,6 +13,7 @@
     FunctionsToExport = @(
         'Assert-Equal'
         'Assert-That'
+        'Assert-Throws'
         'Complete-TestRun'
         'Skip-TestRun'
     )
