@@ -27,6 +27,8 @@ $exists = Test-Path -LiteralPath $path
 Assert-That -Condition $exists -Message 'The file was created'
 Assert-That -Condition ($items.Count -gt 0) -Message 'There is at least one item'
 Assert-Equal -Expected 4 -Actual (2 + 2) -Message '2 + 2 is 4'
+Assert-Throws -ScriptBlock { Get-Thing -Name '' } `
+    -MessageLike '*Name*' -Message 'A blank name is refused'
 
 exit (Complete-TestRun)
 ```
@@ -84,6 +86,28 @@ with both values written as compact JSON:
 - An object held inside a list or a dictionary is written property by property,
   so a failure that shows a process or an assembly inside a container
   can take a few seconds.
+- `Assert-Throws` passes when the block throws.
+  Give it `-MessageLike` or `-ExceptionType`:
+  with neither, any error counts, including a typo in a command name.
+- An error the block writes without throwing counts as a throw,
+  so a function that reports a failure with `Write-Error`
+  is caught the same way as one that throws.
+  The block runs with `$ErrorActionPreference` set to `Stop`,
+  in the caller's scope and globally, and both are put back afterwards.
+  An `-ErrorAction SilentlyContinue` written inside the block is not overridden,
+  so an error it hides is not seen.
+- `-MessageLike` takes wildcard patterns, as `-like` does:
+  ignoring case, whatever the culture,
+  with `*`, `?`, and `[ ]` as wildcards.
+  Escape literal text with `[WildcardPattern]::Escape()`,
+  since `*[brackets]*` matches `brackets` with no brackets in it.
+  Several patterns must each match.
+- `-MessageLike` and `-ExceptionType` look at the exception that was thrown
+  and every exception inside it,
+  since PowerShell wraps a .NET method's exception in another,
+  and an `AggregateException` holds several.
+  A failure names the exceptions it found and the message it saw.
+- A value the block returns is discarded.
 - A failed case is counted and printed, not thrown,
   so the cases after it still run.
 - The exit code stops at 255
@@ -120,7 +144,7 @@ A failed assertion is not an error:
 it is counted and printed, as above.
 
 A call that is refused, such as `Assert-That` given a number,
-`Assert-Equal` without `-Actual`,
+`Assert-Equal` without `-Actual`, `Assert-Throws` with an empty `-MessageLike`,
 or `Skip-TestRun` after an assertion, throws.
 `-ErrorAction SilentlyContinue` and `Ignore` do not skip the throw,
 and it ends the script unless the caller catches it
