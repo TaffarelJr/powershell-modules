@@ -8,6 +8,7 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
 }
 
 Export-ModuleMember -Function @(
+    'Assert-Equal'
     'Assert-That'
     'Complete-TestRun'
     'Skip-TestRun'
