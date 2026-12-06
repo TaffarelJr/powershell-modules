@@ -27,6 +27,7 @@ on:
           - FileText
           - ProcessInvocation
           - Tally
+          - TestKit
       version:
         description: A version to release instead of the one the commits give, MAJOR.MINOR.PATCH.
         type: string
