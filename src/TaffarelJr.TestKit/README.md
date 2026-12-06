@@ -30,6 +30,9 @@ Assert-Equal -Expected 4 -Actual (2 + 2) -Message '2 + 2 is 4'
 Assert-Throws -ScriptBlock { Get-Thing -Name '' } `
     -MessageLike '*Name*' -Message 'A blank name is refused'
 
+$lines = @(Get-HostOutput { Show-Thing })
+Assert-Equal -Expected @('Thing') -Actual $lines -Message 'It prints the thing'
+
 exit (Complete-TestRun)
 ```
 
@@ -108,6 +111,37 @@ with both values written as compact JSON:
   and an `AggregateException` holds several.
   A failure names the exceptions it found and the message it saw.
 - A value the block returns is discarded.
+- `Get-HostOutput` runs a block and returns what it printed with `Write-Host`
+  or `Write-Information`, one string for each call.
+  `Get-WarningOutput` does the same for `Write-Warning`.
+  Values the block returns are dropped,
+  and wrapping the call in `@()` gives an array for none or for one line.
+  `$InformationPreference` or `$WarningPreference` is set to `Continue`
+  while the block runs, in the caller's scope and globally,
+  so a caller that had set `Ignore` or `SilentlyContinue`
+  does not make a check that nothing was printed pass for nothing.
+  An error the block throws or writes ends the call with that error.
+- `Get-WhatIfOutput` runs a block, normally one call given `-WhatIf`,
+  and returns an object with `Output`, what the block wrote to the pipeline,
+  and `Messages`, each `What if:` line it printed, both arrays.
+  `ShouldProcess` prints that line to the host on no stream a redirection catches,
+  so the block runs under a transcript of its own, in a temporary file
+  that is deleted afterwards, also when the block throws.
+  A line counts when it starts with `What if: ` in that exact case,
+  whoever printed it.
+  A message about an operation on a target that holds line breaks
+  is one message, with its lines joined by a line feed.
+  `-CaptureError` returns what the block threw as `Error`
+  instead of ending the call with it.
+- `Use-SplitLocation` runs a block with PowerShell's location in one folder
+  and the process's working directory in another,
+  and puts both back, also when the block throws.
+  `Set-Location` moves only PowerShell's location,
+  and .NET resolves a relative path against the process's directory,
+  so a function that hands `.\f.txt` to .NET reads the wrong file
+  while PowerShell's own commands find the right one.
+  The block runs in the caller's scope, so a variable it assigns is the caller's.
+  The process folder must be a folder on disk.
 - A failed case is counted and printed, not thrown,
   so the cases after it still run.
 - The exit code stops at 255
@@ -145,6 +179,7 @@ it is counted and printed, as above.
 
 A call that is refused, such as `Assert-That` given a number,
 `Assert-Equal` without `-Actual`, `Assert-Throws` with an empty `-MessageLike`,
+`Use-SplitLocation` with a folder that does not exist,
 or `Skip-TestRun` after an assertion, throws.
 `-ErrorAction SilentlyContinue` and `Ignore` do not skip the throw,
 and it ends the script unless the caller catches it
