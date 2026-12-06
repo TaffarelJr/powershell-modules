@@ -19,7 +19,8 @@
     which GitHub resolves from the wiki's root and from any page.
 
     -ModuleName is a module's short name, such as Tally; -ListedModule is a
-    list of objects with a Name, a Version and a Description.
+    list of objects with a Name, a Version, a Description and a Commands
+    count.
 #>
 using namespace System.Collections.Generic
 
@@ -554,6 +555,32 @@ function Format-RootSidebar {
     return $blocks -join "`n`n"
 }
 
+function Get-RepositoryAddress {
+    <#
+    .SYNOPSIS
+        Returns the web address of the repository the modules live in.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    return 'https://github.com/TaffarelJr/powershell-modules'
+}
+
+function Get-HomeIcon {
+    <#
+    .SYNOPSIS
+        Returns the centered icon that opens the wiki's home page.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $source = (Get-RepositoryAddress).Replace('github.com', 'raw.githubusercontent.com') +
+    '/main/assets/icon.png'
+    return '<p align="center"><img src="' + $source + '" width="96" alt="powershell-modules"></p>'
+}
+
 function Get-HomeIntroduction {
     <#
     .SYNOPSIS
@@ -563,17 +590,98 @@ function Get-HomeIntroduction {
     [OutputType([string])]
     param()
 
-    $address = 'https://github.com/TaffarelJr/powershell-modules'
-    $collection = Format-PageLink -Target $address -Label 'powershell-modules'
-    return "Reference for the modules in the $collection collection, " +
-    'with a page for every command. Pick a module to see its commands.'
+    $collection = Format-PageLink -Target (Get-RepositoryAddress) -Label 'powershell-modules'
+    $gallery = 'https://www.powershellgallery.com'
+    $feed = Format-PageLink -Target $gallery -Label 'PowerShell Gallery'
+    return "Small, independently versioned PowerShell modules from the $collection " +
+    "collection, published to the $feed. Every command has a page, made from " +
+    'the help of its released version.'
+}
+
+function Format-HomeInstall {
+    <#
+    .SYNOPSIS
+        Returns the home page's install section, with a module as the example.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [PSCustomObject]$Example
+    )
+
+    $fullName = Resolve-ModuleName -Name $Example.Name
+    $command = "Install-PSResource -Name $fullName"
+    $blocks = [List[string]]::new()
+    $blocks.Add('## Get started')
+    $blocks.Add('Each module installs on its own from the PowerShell Gallery, ' +
+        'and its page says what it requires:')
+    $blocks.Add((ConvertTo-CodeBlock -Text $command -Language 'powershell'))
+    return $blocks -join "`n`n"
+}
+
+function Format-HomeModule {
+    <#
+    .SYNOPSIS
+        Returns a module's entry on the home page: a linked heading, its
+        description, and a line with its package name, version, number of
+        commands and a link to its changelog.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [PSCustomObject]$Entry
+    )
+
+    $fullName = Resolve-ModuleName -Name $Entry.Name
+    $gallery = "https://www.powershellgallery.com/packages/$fullName/$($Entry.Version)"
+    $version = Format-PageLink -Target $gallery -Label $Entry.Version
+    $changelog = Format-PageLink -Target "$($Entry.Name)-Changelog" -Label 'Changelog'
+    $noun = if ($Entry.Commands -eq 1) { 'command' } else { 'commands' }
+    $facts = @(
+        (ConvertTo-CodeSpan -Text $fullName)
+        $version
+        "$($Entry.Commands) $noun"
+        $changelog
+    )
+
+    $blocks = [List[string]]::new()
+    $blocks.Add('### ' + (Format-PageLink -Target $Entry.Name))
+    $blocks.Add((ConvertTo-EscapedText -Text $Entry.Description))
+    $blocks.Add($facts -join " `u{00B7} ")
+    return $blocks -join "`n`n"
+}
+
+function Format-HomeAbout {
+    <#
+    .SYNOPSIS
+        Returns the home page's closing section: where the pages come from and
+        where to report a problem.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $address = Get-RepositoryAddress
+    $issues = Format-PageLink -Target "$address/issues" -Label 'open an issue'
+    $source = Format-PageLink -Target $address -Label 'GitHub'
+    $license = Format-PageLink -Target "$address/blob/main/LICENSE" -Label 'MIT license'
+    $blocks = [List[string]]::new()
+    $blocks.Add('## About these pages')
+    $blocks.Add("These pages are made from each module's released package, so they " +
+        'describe what you install. A change merged to main shows up here at ' +
+        "that module's next release.")
+    $blocks.Add("Found a problem? Please $issues. The source is on $source, " +
+        "under the $license.")
+    return $blocks -join "`n`n"
 }
 
 function Format-Home {
     <#
     .SYNOPSIS
-        Returns the wiki's home page: an introduction, then each module with
-        its description, its version and a link to its changelog.
+        Returns the wiki's home page: the icon, an introduction, how to
+        install, each module's entry, and where the pages come from.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -585,16 +693,16 @@ function Format-Home {
 
     $blocks = [List[string]]::new()
     $blocks.Add((Get-GeneratedNote))
+    $blocks.Add((Get-HomeIcon))
     $blocks.Add((Get-HomeIntroduction))
-    foreach ($entry in $ListedModule) {
-        $fullName = Resolve-ModuleName -Name $entry.Name
-        $gallery = "https://www.powershellgallery.com/packages/$fullName/$($entry.Version)"
-        $version = Format-PageLink -Target $gallery -Label $entry.Version
-        $changelog = Format-PageLink -Target "$($entry.Name)-Changelog" -Label 'Changelog'
-        $blocks.Add('## ' + (Format-PageLink -Target $entry.Name))
-        $blocks.Add((ConvertTo-EscapedText -Text $entry.Description))
-        $blocks.Add("Version $version - $changelog")
+    if ($ListedModule.Count -gt 0) {
+        $blocks.Add((Format-HomeInstall -Example $ListedModule[0]))
+        $blocks.Add('## Modules')
+        foreach ($entry in $ListedModule) {
+            $blocks.Add((Format-HomeModule -Entry $entry))
+        }
     }
 
+    $blocks.Add((Format-HomeAbout))
     return $blocks -join "`n`n"
 }

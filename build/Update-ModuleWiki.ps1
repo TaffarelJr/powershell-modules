@@ -11,8 +11,9 @@
     an overview page, from the module's README; the changelog, as the package
     carries it; and a sidebar for the module's folder. Home and the sidebar
     of the wiki's own pages list every module that has a folder in the wiki,
-    each with the version of its newest release tag and the description in
-    its manifest at that tag, so a run for one module keeps the others. A
+    each with the version of its newest release tag, and the description and
+    number of exported commands in its manifest at that tag, so a run for one
+    module keeps the others. A
     folder in the wiki whose module has no release tag stops every run until
     the folder is removed.
 
@@ -326,13 +327,17 @@ function Get-ModuleListing {
         [string]$Version,
 
         [AllowEmptyString()]
-        [string]$Description
+        [string]$Description,
+
+        [Parameter(Mandatory)]
+        [int]$Commands
     )
 
     return [PSCustomObject]@{
         Name        = $Name
         Version     = $Version
         Description = $Description
+        Commands    = $Commands
     }
 }
 
@@ -380,7 +385,9 @@ function Get-ListedModule {
 
         $data = Get-ManifestData -Text ($manifest -join "`n")
         $description = [string]$data.Description
-        $listing = Get-ModuleListing -Name $name -Version $versions[0] -Description $description
+        $count = @($data.FunctionsToExport).Count
+        $listing = Get-ModuleListing -Name $name -Version $versions[0] -Description $description `
+            -Commands $count
         $byName[$name] = $listing
     }
 
@@ -676,7 +683,8 @@ try {
     Assert-PageName -Wiki $wiki -Name $name -Page $pageNames
 
     $description = [string]$content.Manifest.Description
-    $current = Get-ModuleListing -Name $name -Version $version -Description $description
+    $current = Get-ModuleListing -Name $name -Version $version -Description $description `
+        -Commands $command.Count
     $listed = @(Get-ListedModule -Repository $repository -Wiki $wiki -Current $current)
     $pages = Get-ModulePage -Name $name -Content $content
     $pages['Home.md'] = Format-Home -ListedModule $listed
