@@ -26,6 +26,7 @@ Import-Module TaffarelJr.TestKit
 $exists = Test-Path -LiteralPath $path
 Assert-That -Condition $exists -Message 'The file was created'
 Assert-That -Condition ($items.Count -gt 0) -Message 'There is at least one item'
+Assert-Equal -Expected 4 -Actual (2 + 2) -Message '2 + 2 is 4'
 
 exit (Complete-TestRun)
 ```
@@ -36,6 +37,13 @@ with the file and line the assertion was made from.
 The file ends with the count, such as `1 passed, 1 failed`,
 and its exit code is the number of failures, at most 255.
 
+`Assert-Equal` says what it saw when a case fails,
+with both values written as compact JSON:
+
+```text
+  FAIL - Case counts (expected "Abc", got "abc") [Get-Thing.Tests.ps1:12]
+```
+
 ## Good to know
 
 - `Assert-That` takes only `$true` or `$false`, as a comparison gives.
@@ -43,6 +51,39 @@ and its exit code is the number of failures, at most 255.
   and is not counted as a case,
   since it would pass whenever it is not zero or empty.
   Write the comparison out: `$items.Count -gt 0`.
+- `Assert-Equal` is strict, where PowerShell's own `-eq` is forgiving.
+  `'Abc'` is not `'abc'`, and a string with a stray byte order mark
+  is not the same string without it.
+  A string never equals a number or a boolean,
+  `0` is not `''`, and `$null` equals only `$null`.
+  An array equals only an array with equal elements in the same order.
+  Dictionary keys and object property names compare case-sensitively,
+  and their values compare the same way, however deeply they nest.
+  A value that contains itself is compared once, so the comparison ends.
+- `Assert-Equal` compares numbers of different types by value, exactly:
+  `1` equals `[long]1` and `[double]1`,
+  a `[long]` past 2^53 is not the `[double]` next to it,
+  and `NaN` equals `NaN`.
+  A `[decimal]` equals a floating-point number only when it is the nearest one,
+  so `[decimal]0.3` equals `0.3` but not `0.1 + 0.2`.
+  The numbers are the built-in integer and floating-point types and decimal;
+  any other numeric type, such as `[BigInteger]`,
+  compares by type and `Equals`.
+- Both `-Expected` and `-Actual` are required, even when one is `$null`,
+  so a forgotten `-Actual` cannot pass by accident.
+- A failed `Assert-Equal` shows a string, a number, a boolean, a list,
+  a dictionary, or an object as compact JSON,
+  for four levels of nesting, with anything deeper written as its type name.
+  JSON keeps `"a b"` apart from `"a","b"`, `null` from `""`, and `1` from `"1"`.
+  A date shows to the tick, an XML node as its markup,
+  and any other object as its type name and its text, such as `[Process]`.
+  The text is cut after 240 characters and ended with `...`.
+  It shows no difference between two numbers of different types
+  with the same digits, such as a `[float]` and a `[double]` `0.1`,
+  so a failure of that kind reads `expected 0.1, got 0.1`.
+- An object held inside a list or a dictionary is written property by property,
+  so a failure that shows a process or an assembly inside a container
+  can take a few seconds.
 - A failed case is counted and printed, not thrown,
   so the cases after it still run.
 - The exit code stops at 255
@@ -79,6 +120,7 @@ A failed assertion is not an error:
 it is counted and printed, as above.
 
 A call that is refused, such as `Assert-That` given a number,
+`Assert-Equal` without `-Actual`,
 or `Skip-TestRun` after an assertion, throws.
 `-ErrorAction SilentlyContinue` and `Ignore` do not skip the throw,
 and it ends the script unless the caller catches it
