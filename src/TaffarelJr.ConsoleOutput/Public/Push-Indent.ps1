@@ -8,7 +8,7 @@ function Push-Indent {
         and Get-IndentSize return until Pop-Indent takes it off again.
         Invoke-Indented does both around a script block.
     .PARAMETER Width
-        Spaces added by this level: 2 unless given,
+        Spaces added by this level, 0 or more: 2 unless given,
         the value the exported DefaultIndentWidth shows.
         Pop-Indent removes exactly this value,
         so nested levels can each use a different width safely.

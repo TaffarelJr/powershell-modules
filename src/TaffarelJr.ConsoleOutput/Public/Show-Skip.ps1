@@ -7,7 +7,6 @@ function Show-Skip {
     .DESCRIPTION
         Writes the text in dark gray, behind a skip marker, at the current
         indent.
-        If a line was left open, it is ended first.
     .PARAMETER Text
         The line to print.
     .INPUTS

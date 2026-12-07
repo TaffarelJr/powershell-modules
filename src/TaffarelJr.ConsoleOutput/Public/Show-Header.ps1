@@ -5,12 +5,14 @@ function Show-Header {
     .DESCRIPTION
         Writes a blank line, a rule, the text left-justified, a closing rule
         and another blank line, all in cyan, at the current indent. The rules
-        span the console less the indent and two columns, or 80 columns when
-        there is no window to measure or standard output is redirected. A line
-        break in the text starts a new line. Text is not wrapped: a line wider
-        than the rules widens them. Width is counted in characters, so wide
-        characters, emoji and color codes in the text can make the rules
-        wider than the text shows.
+        are as wide as the console, less the indent and two columns. The
+        console is taken as 80 columns wide when there is no window to
+        measure or standard output is redirected.
+
+        A line break in the text starts a new line, at the same indent. Text
+        is not wrapped: a line wider than the rules widens them. Width is
+        counted in characters, so wide characters, emoji and color codes in
+        the text can make the rules a different width than the text shows.
     .PARAMETER Text
         The text to print. A line break starts a new line.
     .PARAMETER Trim
