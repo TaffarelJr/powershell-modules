@@ -577,7 +577,7 @@ function Get-HomeIcon {
     param()
 
     $source = (Get-RepositoryAddress).Replace('github.com', 'raw.githubusercontent.com') +
-    '/main/assets/icon.png'
+    '/main/assets/icon.svg'
     return '<p align="center"><img src="' + $source + '" width="96" alt="powershell-modules"></p>'
 }
 
@@ -590,12 +590,11 @@ function Get-HomeIntroduction {
     [OutputType([string])]
     param()
 
-    $collection = Format-PageLink -Target (Get-RepositoryAddress) -Label 'powershell-modules'
     $gallery = 'https://www.powershellgallery.com'
     $feed = Format-PageLink -Target $gallery -Label 'PowerShell Gallery'
-    return "Small, independently versioned PowerShell modules from the $collection " +
-    "collection, published to the $feed. Every command has a page, made from " +
-    'the help of its released version.'
+    return 'Reusable PowerShell, kept in modules so it is written once and can be tested, ' +
+    'which leaves a script with only a few simple calls. Each module is independently ' +
+    "versioned and published to the $feed."
 }
 
 function Format-HomeInstall {
@@ -614,8 +613,7 @@ function Format-HomeInstall {
     $command = "Install-PSResource -Name $fullName"
     $blocks = [List[string]]::new()
     $blocks.Add('## Get started')
-    $blocks.Add('Each module installs on its own from the PowerShell Gallery, ' +
-        'and its page says what it requires:')
+    $blocks.Add('Each module installs on its own, and its page says what it requires:')
     $blocks.Add((ConvertTo-CodeBlock -Text $command -Language 'powershell'))
     return $blocks -join "`n`n"
 }
