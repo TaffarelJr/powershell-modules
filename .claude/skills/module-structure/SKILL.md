@@ -151,6 +151,13 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
   `build/Get-DependencyDiagram.ps1 -ReadmePath README.md`, which draws the
   diagram from the manifests' `RequiredModules`. `test/build` fails when the
   table or the diagram differs from the modules under `src`.
+- At a module's first release, the `-` becomes a Gallery version badge linked
+  to its `<Name>-Changelog` wiki page: copy another published row and its two
+  link definitions, changing the name. Later releases need no edit.
+  The badge's logo is the outline of the official PowerShell logo in white,
+  base64-encoded in the definition, so a copied definition carries it.
+  shields.io recolors only its own named logos, so another color is changed
+  in the SVG itself.
 
 ## Versioning
 
