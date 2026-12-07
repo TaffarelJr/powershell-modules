@@ -28,7 +28,7 @@
             ProjectUri   = 'https://github.com/TaffarelJr/powershell-modules'
             LicenseUri   = 'https://github.com/TaffarelJr/powershell-modules/blob/main/LICENSE'
             ReleaseNotes = 'https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.FileText/CHANGELOG.md'
-            IconUri      = 'https://raw.githubusercontent.com/TaffarelJr/powershell-modules/main/assets/icon.png'
+            IconUri      = 'https://raw.githubusercontent.com/TaffarelJr/powershell-modules/main/assets/icon_128.png'
         }
     }
 }

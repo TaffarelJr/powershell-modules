@@ -52,7 +52,7 @@ checklist is the check.
   one word; the packer splits a phrase into several tags, so a phrase people
   search for goes in `Description`.
 - `PrivateData.PSData`: `Tags`, `ProjectUri`, `LicenseUri`, `ReleaseNotes`, and
-  `IconUri`: the collection's shared icon, `assets/icon.png` at its raw
+  `IconUri`: the collection's shared icon, `assets/icon_128.png` at its raw
   address on `main` (a 128x128 PNG with a transparent background, as a direct
   link; a GitHub `blob` address is a web page, and a file in the package is
   not reachable). Microsoft's page names 85x85 and NuGet recommends 128x128,

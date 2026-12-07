@@ -26,7 +26,8 @@ and why in the README or the pull request.
 
 ```text
 README.md  LICENSE  PSScriptAnalyzerSettings.psd1       (analyzer rules for src)
-assets/icon.png                     (the collection icon every manifest links)
+assets/icon.svg                     (the collection icon's source)
+assets/icon_128.png                 (rendered from it; every manifest links it)
 build/Build-Module.ps1              (the single-file build the package ships)
 src/<ModuleName>/
   <ModuleName>.psd1  <ModuleName>.psm1  README.md  CHANGELOG.md
@@ -107,8 +108,8 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
 - Tags include `PSEdition_Core`. Add a platform tag (`Windows`, `Linux`,
   `MacOS`) only once the module's tests passed there.
 - `ProjectUri`, `LicenseUri`, `ReleaseNotes` (the module's `CHANGELOG.md` URL)
-  and `IconUri` (the collection icon, `assets/icon.png` at its raw address on
-  `main`) follow the existing manifests exactly; the public-surface test
+  and `IconUri` (the collection icon, `assets/icon_128.png` at its raw address
+  on `main`) follow the existing manifests exactly; the public-surface test
   checks all four.
 
 ## README, CHANGELOG, help
@@ -150,6 +151,13 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
   `build/Get-DependencyDiagram.ps1 -ReadmePath README.md`, which draws the
   diagram from the manifests' `RequiredModules`. `test/build` fails when the
   table or the diagram differs from the modules under `src`.
+- At a module's first release, the `-` becomes a Gallery version badge linked
+  to its `<Name>-Changelog` wiki page: copy another published row and its two
+  link definitions, changing the name. Later releases need no edit.
+  The badge's logo is the outline of the official PowerShell logo in white,
+  base64-encoded in the definition, so a copied definition carries it.
+  shields.io recolors only its own named logos, so another color is changed
+  in the SVG itself.
 
 ## Versioning
 
