@@ -17,7 +17,9 @@ function Rename-Token {
         the other is easier to reason about with every gap named at once. So
         each pass collects what it could not do, and this throws at the end if
         anything is on that list: a caller must never land a commit on a tree
-        that still says both names.
+        that still says both names. The exception is an approval prompt that
+        cannot be answered, such as -Confirm in a session that cannot prompt:
+        it stops the run at the first item.
 
         The match is literal and case-sensitive throughout, so a token that
         differs from its replacement only in case is still a rename. A file is
@@ -30,18 +32,21 @@ function Rename-Token {
         Content with a NUL in it is binary, or UTF-16 or UTF-32 text without a
         byte order mark, which looks the same. It is left alone, and a file
         that holds the token in such content is named in Warning. A NUL in the
-        first 8 KB settles it without the file being decoded: its bytes are
-        searched for the token instead.
+        first 8 KB that no UTF-16 or UTF-32 byte order mark accounts for
+        settles it without the file being decoded: its bytes are searched for
+        the token instead.
 
         Symbolic links and junctions are never followed or read. A link's own
         name is renamed, but the walk does not enter a linked folder, and a
         linked file's content is left to whatever it points at. A link's
-        target is never rewritten either, so a link whose target holds the
-        token, such as one pointing at a folder of the tree that is being
-        renamed, is named in Warning, to be re-pointed by hand. A hard link is
-        an ordinary file with a second name, and is edited like any other. A
-        folder that cannot be listed is named in Warning, so a partial run is
-        not mistaken for a full one.
+        target is never rewritten either, so a link whose target path
+        contains the token, such as one pointing at a folder of the tree that
+        is being renamed, is named in Warning, to be re-pointed by hand. A
+        hard link is an ordinary file with a second name, and is edited like
+        any other. A folder that cannot be listed is named in Warning, so a
+        partial run is not mistaken for a full one.
+
+        Hidden files and folders are included.
 
         Before anything is changed, every new name is checked. On Windows one
         that would be unusable (see -To) stops the run before the content
@@ -63,30 +68,36 @@ function Rename-Token {
     .PARAMETER From
         The token to replace. -WhatIf, -Confirm, -Verbose, the warnings, and
         the error messages show this text, so a secret should not be given
-        where that output is kept.
+        where that output is kept. It must hold a character that is not white
+        space.
     .PARAMETER To
-        What to replace it with. The names it makes are judged by the file
-        system this runs on, which is the one that will hold the tree. On
-        Windows that refuses a name older Windows and many Windows tools treat
-        as a device (CON, NUL, COM1, and the like) and one ending in a dot or
-        space; everywhere it must not hold a character no file name can hold.
-        -WhatIf, -Confirm, -Verbose, and the error messages show the names it
-        makes, so a secret should not be given here either.
+        What to replace it with. It must hold a character that is not white
+        space, so unlike Update-FileToken this cannot remove a token. The
+        names it makes are judged by the file system this runs on, which is
+        the one that will hold the tree. On Windows that refuses a name older
+        Windows and many Windows tools treat as a device (CON, NUL, COM1, and
+        the like) and one ending in a dot or space; everywhere it must not
+        hold a character no file name can hold. -WhatIf, -Confirm, -Verbose,
+        and the error messages show the names it makes, so a secret should
+        not be given here either.
     .PARAMETER SkipExtension
         Extensions, each with its dot, of files whose content is not worth
-        reading. Such a file is still renamed. Content that turns out to be
-        binary anyway is detected and left alone, so this list is a shortcut
-        rather than the safeguard.
+        reading, compared without regard to case. Such a file is still
+        renamed. Content that turns out to be binary anyway is detected and
+        left alone, so this list is a shortcut rather than the safeguard. A
+        list given replaces the default one.
     .PARAMETER Exclude
         File and folder names to skip entirely, wherever they sit in the tree.
         An excluded folder is not entered at all. Empty excludes nothing. Each
         name is compared with the whole of an item's name, without regard to
         case and literally: wildcards are not supported, so '*.log' excludes
-        only an item named exactly that.
+        only an item named exactly that. A list given replaces the default
+        one, so it must name every folder to skip.
     .PARAMETER Force
         Goes ahead when -To contains -From, such as 'Foo' to 'FooBar'. That is
         refused by default because running it again would rename the result
-        once more; with -Force the caller is taking that on.
+        once more; with -Force the caller is taking that on. No other refusal
+        is overridden.
     .PARAMETER WhatIf
         Shows what would happen if the command runs. The command is not run.
     .PARAMETER Confirm
@@ -94,10 +105,11 @@ function Rename-Token {
     .INPUTS
         None. Nothing can be piped in.
     .OUTPUTS
-        System.Management.Automation.PSCustomObject. FilesEdited,
-        PathsRenamed, and Warning, one line for each file skipped as binary,
-        folder that could not be listed, and link whose target holds the
-        token. Nothing under -WhatIf.
+        System.Management.Automation.PSCustomObject. FilesEdited and
+        PathsRenamed are counts. Warning is an array of lines, one for each
+        file skipped as binary, folder that could not be listed, and link
+        whose target path contains the token; it is empty when there is
+        nothing to report. Nothing under -WhatIf.
     .EXAMPLE
         Rename-Token -Path ./MyProject -From 'Placeholder' -To 'MyProject'
 
@@ -109,7 +121,9 @@ function Rename-Token {
             -Exclude '.git', 'packages' -WhatIf
 
         Shows each file and name that would change, entering neither a
-        packages folder nor a .git one, and changes nothing.
+        packages folder nor a .git one, and changes nothing. A bin,
+        node_modules, or obj folder is entered, because -Exclude replaced the
+        default list.
     .LINK
         https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.FileText/README.md
     .LINK
