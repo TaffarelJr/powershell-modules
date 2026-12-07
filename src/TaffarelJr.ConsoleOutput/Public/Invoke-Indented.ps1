@@ -13,7 +13,8 @@ function Invoke-Indented {
     .PARAMETER ScriptBlock
         The code to run with the indent active.
     .PARAMETER Width
-        Spaces added for the duration of the script block. See Push-Indent.
+        Spaces added for the duration of the script block, 0 or more: 2
+        unless given. See Push-Indent.
     .INPUTS
         None.
     .OUTPUTS

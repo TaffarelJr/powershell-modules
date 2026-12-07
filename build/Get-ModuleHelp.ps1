@@ -8,8 +8,9 @@
     Run it in a process of its own: it imports the module, and a process that
     has imported a module keeps it. For each exported function, in name order,
     the file holds the synopsis, the description, the syntax of each parameter
-    set, every parameter with its type and description, the examples, the
-    input and output types, and the related links, as Get-Help reports them.
+    set, every parameter with its type, description, aliases and parameter
+    sets, the examples, the input and output types, and the related links, as
+    Get-Help reports them.
 
 .PARAMETER Manifest
     The module's manifest (.psd1).
@@ -87,6 +88,42 @@ function Get-HelpItem {
     return Get-OptionalValue -Object $container -Name $Item
 }
 
+function Get-ParameterDetail {
+    <#
+    .SYNOPSIS
+        Returns the aliases of a parameter and, for a command with more than
+        one parameter set, the sets the parameter is in, unless it is in all.
+        -WhatIf and -Confirm have PowerShell's own aliases, which say nothing
+        about the command, so they have none here.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        $Command,
+
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    $aliases = @()
+    $sets = @()
+    if ($Command.Parameters.ContainsKey($Name)) {
+        $parameter = $Command.Parameters[$Name]
+        if ($Name -cnotin 'Confirm', 'WhatIf') {
+            $aliases = @($parameter.Aliases | Sort-Object)
+        }
+
+        if ($Command.ParameterSets.Count -gt 1) {
+            $named = $parameter.ParameterSets.Keys | Where-Object { $_ -cne '__AllParameterSets' }
+            $sets = @($named | Sort-Object)
+        }
+    }
+
+    return [PSCustomObject]@{
+        Aliases = $aliases
+        Sets    = $sets
+    }
+}
+
 function Select-NonNull {
     <#
     .SYNOPSIS
@@ -128,6 +165,7 @@ function Get-CommandHelp {
     )
 
     $help = Get-Help -Name "$Module\$Name" -Full
+    $command = Get-Command -Name $Name -Module $Module
     $syntax = (Get-Command -Name $Name -Module $Module -Syntax) -split '\r?\n'
     $description = Get-OptionalValue -Object $help -Name 'description'
     $parameters = Get-HelpItem -Help $help -Section 'parameters' -Item 'parameter'
@@ -142,6 +180,7 @@ function Get-CommandHelp {
         Description = Get-ParagraphText -Paragraph $description
         Syntax      = @($syntax | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         Parameters  = @(Select-NonNull -Value $parameters | ForEach-Object {
+                $metadata = Get-ParameterDetail -Command $command -Name ([string]$_.name)
                 [PSCustomObject]@{
                     Name          = [string]$_.name
                     Type          = [string](Get-OptionalValue -Object $_.type -Name 'name')
@@ -150,6 +189,8 @@ function Get-CommandHelp {
                     PipelineInput = [string]$_.pipelineInput
                     DefaultValue  = [string]$_.defaultValue
                     Description   = Get-ParagraphText -Paragraph $_.description
+                    Aliases       = $metadata.Aliases
+                    Sets          = $metadata.Sets
                 }
             })
         Examples    = @(Select-NonNull -Value $examples | ForEach-Object {

@@ -7,9 +7,10 @@ function Write-TextFile {
         and with -Line its CRLF or LF line ending too.
     .DESCRIPTION
         Rewriting a file through PowerShell's own defaults is lossy: it writes
-        UTF-8 without a byte order mark, so a file that had one loses it, and
-        it ends every line with this process's line ending. This keeps the
-        file as it was except for its text.
+        UTF-8 without a byte order mark, so a file that had one loses it and
+        a UTF-16 file is transcoded, and it ends every line with this
+        process's line ending. This keeps the file as it was except for its
+        text.
 
         -Line is for text built up a line at a time: the lines are joined with
         the line ending the file already uses, and the file ends with exactly
@@ -39,8 +40,8 @@ function Write-TextFile {
         before the file is changed; a failure while writing it, after it is
         open, can leave it partly written. A file that cannot be opened - its
         folder is missing, another program holds it, or it is read-only -
-        throws "Cannot write '<path>':" followed by the reason. A folder that
-        is missing is made only when -CreateDirectory says so.
+        is named in the error, with the reason. A folder that is missing is
+        made only when -CreateDirectory says so.
 
         With -WhatIf nothing is changed and nothing is returned.
 
@@ -54,8 +55,8 @@ function Write-TextFile {
         one. A line break inside a line - CRLF, LF, or a lone CR - becomes the
         resolved ending too, so the file never ends up with two kinds; one
         break at the very end of the last line is dropped, since the file's
-        own trailing ending stands in for it. No lines at all write no text.
-        Use this, not -Content, for anything built up a line at a time.
+        own trailing ending stands in for it. No lines at all write no text,
+        so the file is left empty, or holding only its byte order mark.
         The resolved ending is the one Get-LineEnding reads off the file,
         CRLF or LF, never a lone CR: a file whose lines end in a lone CR is
         rewritten with this process's own line ending. Also accepted as
@@ -63,11 +64,11 @@ function Write-TextFile {
     .PARAMETER Content
         Written exactly as given, line endings included: only the encoding is
         matched, never the line ending.
-        For the rarer case where the caller has already assembled the whole
-        file, trailing line ending included.
     .PARAMETER LikeFilePath
         A sibling file to copy the encoding and line ending from,
-        when -Path itself does not exist yet or is empty.
+        when -Path itself does not exist yet or is empty. A sibling that is
+        missing or empty is passed over; one that is a folder or a blank path
+        throws.
     .PARAMETER Encoding
         Writes with this encoding whatever the file had, for a caller that
         means to change it - or to put back one Read-TextFile was given.
