@@ -181,6 +181,28 @@ The folder given keeps its own name.
 Every function ships full comment-based help -
 run `Get-Help <FunctionName> -Full` for its parameters and examples.
 
+## Errors
+
+A parameter that fails validation,
+such as a blank path or a blank token,
+is PowerShell's own binding error:
+it ends the call, `-ErrorAction` does not hide it,
+and the script carries on unless it sets `$ErrorActionPreference = 'Stop'`.
+
+The module's own failures, such as a file or folder that is not there,
+text that is not valid in its encoding,
+or a file `Write-TextFile` has no encoding for,
+throw an error that ends the caller's script,
+whatever `-ErrorAction` says,
+unless a `try` and `catch` catches it.
+A command given several paths through the pipeline
+stops at the one that fails,
+and the paths before it were already processed.
+
+`Rename-Token` does not stop at the first file it cannot change.
+It carries on with the others,
+and throws once at the end, naming each one it could not change.
+
 ## Name collisions
 
 Another module may export a command with the same name as one of this module's,
