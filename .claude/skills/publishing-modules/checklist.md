@@ -13,7 +13,8 @@ for every version. `SKILL.md` says why each item matters.
 - [ ] `GUID` is the module's own and never changes.
 - [ ] `Description` stands alone as the page text, and `Author`, `CompanyName`
       and `Copyright` are filled in.
-- [ ] `PowerShellVersion = '7.4'` and `CompatiblePSEditions = @('Core')`.
+- [ ] `PowerShellVersion` matches the `#Requires` line, and
+      `CompatiblePSEditions = @('Core')`.
 - [ ] `FunctionsToExport`, `CmdletsToExport`, `VariablesToExport` and
       `AliasesToExport` are literal lists (empty is `@()`), never `'*'`.
 - [ ] `RequiredModules` gives each dependency a `ModuleVersion` (a minimum), or
