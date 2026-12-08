@@ -6,9 +6,10 @@ them under `test/<ModuleName>/`, and each module's README says what it does.
 
 ## Rules
 
-- PowerShell 7.4 only: every file that runs or imports alone opens with
-  `#Requires -Version 7.4`, and every manifest says `PowerShellVersion = '7.4'`
-  and `CompatiblePSEditions = @('Core')`.
+- PowerShell Core only, never Windows PowerShell, at the one version the
+  manifests state in `PowerShellVersion`: every file that runs or imports alone
+  opens with a `#Requires -Version` for that version, and every manifest says
+  `CompatiblePSEditions = @('Core')`.
 - Files are UTF-8 without a BOM, with CRLF line endings.
 - Aim for 80 columns, 120 at most; break a long call at parameter boundaries
   or splat it. No comments except a non-obvious reason, on the line it explains.
