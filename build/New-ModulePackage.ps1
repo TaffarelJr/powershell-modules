@@ -99,7 +99,7 @@ if ($Version) {
 $plan = & (Join-Path $here 'Get-NextVersion.ps1') @nextArguments
 if (-not $plan.Next) {
     throw "There is nothing to release for ${name}: no commit since $($plan.Last) " +
-    'changes what a user sees. Pass -Version to release it anyway.'
+    'touches its folder. Pass -Version to release it anyway.'
 }
 
 $work = [Path]::GetFullPath($OutputPath)

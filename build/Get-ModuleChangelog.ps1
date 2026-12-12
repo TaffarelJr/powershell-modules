@@ -20,9 +20,14 @@
     shown, so there is no Unreleased section.
 
     -NextVersion adds the release that is about to be made, from the commits
-    since the last tag up to HEAD, as the newest entry. A release with no
-    commit that counts says "No user-facing changes." The version must be
+    since the last tag up to HEAD, as the newest entry. The version must be
     higher than the last release, not already a tag, and three numbers.
+
+    A feature, fix, refactor, performance change or revert is a bullet under
+    its heading. Any other commit to the module's folder, such as one that
+    changes documentation, tests or tooling, is one line after the headings,
+    "Documentation and maintenance updates.", and no bullet. A release with
+    no commit to the folder says "No user-facing changes."
 
     The result is LF text with one final newline.
 
@@ -144,7 +149,7 @@ function Get-ReleaseSection {
     }
 
     $text = ($lines -join "`n").Trim()
-    if ($text -notmatch '(?m)^### ') {
+    if ($text -notmatch '(?m)^## \[') {
         $date = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
         return "## [$Version] - $date`n`nNo user-facing changes."
     }

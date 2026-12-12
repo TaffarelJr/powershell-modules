@@ -10,16 +10,17 @@
     is the highest such tag reachable from HEAD. The commits since it that
     touch src/<ModuleName> decide the next version:
 
-      - no commits that count: there is nothing to release;
+      - no commits: there is nothing to release;
       - a feature, or a breaking change: the minor number goes up. Below 1.0.0
         a breaking change is a minor bump too, so the module stays on 0.x until
         the owner decides it is ready for 1.0.0;
-      - anything else that counts (a fix, a refactor, a performance change):
-        the patch number goes up.
+      - anything else (a fix, a refactor, a performance change, or a change to
+        documentation, tests or tooling): the patch number goes up.
 
-    Documentation, test, chore, build and style commits do not count. A module
-    with no release yet gets 0.1.0. Only the commits under the module's own
-    folder are read, so a change to another module never moves it.
+    The folder is the package, so a change to its help or README is a release
+    like any other. A module with no release yet gets 0.1.0. Only the commits
+    under the module's own folder are read, so a change to another module, or to
+    this repository's tooling, never moves it.
 
     git-cliff reads the commits, with the same rules as the release notes
     (.github/cliff.toml). Its own --bumped-version is not used: it counts the
@@ -28,8 +29,8 @@
 
     -Version names the version to release instead. It must be three numbers,
     higher than the last release, and not already a tag anywhere in the
-    repository. It is taken whatever the commits say, so a release made of
-    documentation changes alone is possible.
+    repository. It is taken whatever the commits say, so a release of a module
+    with no commit under its folder is possible.
 
 .PARAMETER Module
     The module's name, such as Tally. The folder under src/ is TaffarelJr.Tally,
