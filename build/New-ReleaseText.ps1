@@ -11,8 +11,10 @@
 
     notes.md holds this release only: a dated heading for the version and its
     changes grouped as Added, Changed, Fixed, Performance and Removed,
-    a breaking change marked and listed with the rest.
-    A release with no commit that counts says so instead of being empty.
+    a breaking change marked and listed with the rest, and one line after them
+    when the release also holds documentation or maintenance commits.
+    A release with no commit to the module's folder says so instead of being
+    empty.
     It is the body of the draft release,
     and can be edited before the release is published.
 

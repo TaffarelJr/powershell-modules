@@ -20,9 +20,17 @@
     shown, so there is no Unreleased section.
 
     -NextVersion adds the release that is about to be made, from the commits
-    since the last tag up to HEAD, as the newest entry. A release with no
-    commit that counts says "No user-facing changes." The version must be
+    since the last tag up to HEAD, as the newest entry. The version must be
     higher than the last release, not already a tag, and three numbers.
+
+    A feature, fix, refactor, performance change or revert is a bullet under
+    its heading. Any other commit to the module's folder, such as one that
+    changes documentation, tests or tooling, is one line after the headings,
+    "Documentation and maintenance updates.", and no bullet. A release with
+    no commit to the folder says "No user-facing changes."
+
+    A released version is dated by the commit its tag is on, so a rebuild
+    never moves it. Only the version about to be released takes today's date.
 
     The result is LF text with one final newline.
 
@@ -96,6 +104,28 @@ function Get-Release {
             Sort-Object { [version]$_ })
 }
 
+function Get-ReleaseDate {
+    <#
+    .SYNOPSIS
+        Returns the UTC date of the commit a release tag is on, as yyyy-MM-dd.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [string]$Repository,
+
+        [Parameter(Mandatory)]
+        [string]$Tag
+    )
+
+    $seconds = @(& git -C $Repository log -1 --format=%ct $Tag --)[0]
+    if ($LASTEXITCODE -ne 0) {
+        throw "git could not read the date of $Tag (exit $LASTEXITCODE)."
+    }
+
+    $moment = [DateTimeOffset]::FromUnixTimeSeconds([long]$seconds)
+    return $moment.UtcDateTime.ToString('yyyy-MM-dd')
+}
+
 function Get-ReleaseSection {
     <#
     .SYNOPSIS
@@ -119,7 +149,9 @@ function Get-ReleaseSection {
         [string]$Version,
 
         [Parameter(Mandatory)]
-        [string]$Range
+        [string]$Range,
+
+        [switch]$Released
     )
 
     $pattern = Get-ReleaseTagRegex -Module $Module
@@ -144,9 +176,16 @@ function Get-ReleaseSection {
     }
 
     $text = ($lines -join "`n").Trim()
-    if ($text -notmatch '(?m)^### ') {
-        $date = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+    if ($text -notmatch '(?m)^## \[') {
+        $date = $Released ? (Get-ReleaseDate -Repository $Repository -Tag $tag) :
+        [DateTime]::UtcNow.ToString('yyyy-MM-dd')
         return "## [$Version] - $date`n`nNo user-facing changes."
+    }
+
+    if ($Released) {
+        $date = Get-ReleaseDate -Repository $Repository -Tag $tag
+        $heading = [regex]::new('(?m)^(## \[[^\]]+\] - )\d{4}-\d{2}-\d{2}')
+        $text = $heading.Replace($text, "`${1}$date", 1)
     }
 
     return $text
@@ -198,17 +237,25 @@ $steps = [System.Collections.Generic.List[object]]::new()
 $previous = $first
 foreach ($version in $releases) {
     $release = Get-ReleaseTag -Module $Module -Version $version
-    $steps.Add([PSCustomObject]@{ Version = $version; Range = "$previous..$release" })
+    $steps.Add([PSCustomObject]@{
+            Version  = $version
+            Range    = "$previous..$release"
+            Released = $true
+        })
     $previous = $release
 }
 
 if ($NextVersion) {
-    $steps.Add([PSCustomObject]@{ Version = $NextVersion; Range = "$previous..HEAD" })
+    $steps.Add([PSCustomObject]@{
+            Version  = $NextVersion
+            Range    = "$previous..HEAD"
+            Released = $false
+        })
 }
 
 $sections = @($steps | ForEach-Object {
         Get-ReleaseSection -Cliff $Cliff -Config $Config -Repository $repository `
-            -Module $Module -Version $_.Version -Range $_.Range
+            -Module $Module -Version $_.Version -Range $_.Range -Released:$_.Released
     })
 [array]::Reverse($sections)
 

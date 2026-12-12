@@ -1,13 +1,16 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-# Drafts the GitHub release of one module: Actions -> Draft Release -> Run.
+# Drafts the GitHub release of a module, when a change to its folder reaches
+# the default branch, or by hand: Actions -> Draft Release -> Run.
 #
-# The version is worked out from the module's commits, or taken from the
-# `version` input. It is stamped into a copy of the manifest in the build
-# output, so nothing is committed to the repository. The module is built into
-# one file, checked, packed, and attested, and a DRAFT release is created with
-# the package attached. A draft has no tag and starts nothing, so a wrong one
-# is deleted, or replaced by running this again.
+# A push names the modules it changed that already have a release. A run by
+# hand names the one chosen, which is also how a module is released for the
+# first time. The version is worked out from the module's commits, or taken
+# from the `version` input. It is stamped into a copy of the manifest in the
+# build output, so nothing is committed to the repository. The module is built
+# into one file, checked, packed, and attested, and a DRAFT release is created
+# with the package attached. A draft has no tag and starts nothing, and a
+# module keeps one draft: a newer one replaces it.
 #
 # Publishing the draft is the second and last human step: it creates the tag
 # and starts publish-module.yml.
@@ -15,6 +18,11 @@
 name: Draft Release
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - src/**
   workflow_dispatch:
     inputs:
       module:
@@ -32,11 +40,6 @@ on:
         type: string
         required: false
 
-# Two drafts of one module would race over the same release.
-concurrency:
-  group: draft-release-${{ inputs.module }}
-  cancel-in-progress: false
-
 permissions: {}
 
 defaults:
@@ -49,8 +52,58 @@ env:
   GIT_CLIFF_SHA256: 24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4
 
 jobs:
+  plan:
+    name: Name the modules to draft
+    # Named, not ubuntu-latest: this needs PowerShell 7.6, and the image that
+    # carries it is the one that was checked.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # Read the commits and tags
+    outputs:
+      modules: ${{ steps.plan.outputs.modules }}
+    steps:
+      - name: Check out the repository with its history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The version reads every commit and tag
+          persist-credentials: false # Nothing here pushes
+
+      - name: Install git-cliff
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP git-cliff
+          $path = ./build/Install-GitCliff.ps1 -Version $env:GIT_CLIFF_VERSION -Sha256 $env:GIT_CLIFF_SHA256 -Destination $destination
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value (Split-Path -Parent $path)
+
+      - name: Name the modules
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          MODULE: ${{ inputs.module }}
+        run: |
+          $modules = @($env:MODULE)
+          if ($env:EVENT -eq 'push') {
+            $modules = @(./build/Get-DraftPlan.ps1 -Before $env:BEFORE -After $env:AFTER)
+          }
+          $json = ConvertTo-Json -InputObject @($modules) -Compress
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "modules=$json"
+          $line = if ($modules.Count -gt 0) { $modules -join ', ' } else { 'none' }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Modules to draft: $line"
+
   draft:
-    name: Draft the release
+    name: Draft the release of ${{ matrix.module }}
+    needs: plan
+    if: needs.plan.outputs.modules != '[]'
+    strategy:
+      fail-fast: false # One module failing does not stop the others
+      matrix:
+        module: ${{ fromJSON(needs.plan.outputs.modules) }}
+    # Two drafts of one module would race over the same release.
+    concurrency:
+      group: draft-release-${{ matrix.module }}
+      cancel-in-progress: false
     # Named, not ubuntu-latest: this needs PowerShell 7.6, and the image that
     # carries it is the one that was checked.
     runs-on: ubuntu-24.04
@@ -85,7 +138,7 @@ jobs:
       - name: Pack the release
         id: pack
         env:
-          MODULE: ${{ inputs.module }}
+          MODULE: ${{ matrix.module }}
           VERSION: ${{ inputs.version }}
           REPOSITORY: ${{ github.repository }}
         run: |

@@ -67,10 +67,15 @@ when_to_use: >-
 
 ## Releases
 
-- A module is released on its own, in two steps (`publishing-modules`): run
-  `Draft Release` for it, then publish the draft it creates. The release is
-  tagged `<Name>/vX.Y.Z`, and no version or changelog is committed.
+- A module is released on its own, in two steps (`publishing-modules`): a
+  change under its folder that reaches the default branch drafts the release
+  (`Draft Release`, which can also be run by hand), then publish the draft. The
+  release is tagged `<Name>/vX.Y.Z`, and no version or changelog is committed.
   Dependencies are released first, lowest in the chain first.
+- A commit's type picks its heading in the changelog, and commits that only
+  change documentation, tests or tooling become one line, "Documentation and
+  maintenance updates." Use `feat`, `fix`, `refactor`, `perf` or `revert` for
+  what a user of the module would notice, and the others for the rest.
 
 ## Before you call a change done
 

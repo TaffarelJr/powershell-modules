@@ -12,7 +12,8 @@ body = """
 {% else %}\
 ## [Unreleased]
 {% endif %}\
-{% for group, commits in commits | group_by(attribute="group") %}
+{% for group, commits in commits | group_by(attribute="group") %}\
+{% if group != "Maintenance" %}
 ### \
 {% if group == "Added" %}\U00002728 \
 {% elif group == "Changed" %}\U0001F504 \
@@ -24,7 +25,11 @@ body = """
 {% for commit in commits %}
 - {% if commit.breaking %}\U0001F4A5 **Breaking:** {% endif %}{{ commit.message | upper_first }}\
 {% endfor %}
-{% endfor %}
+{% endif %}\
+{% endfor %}\
+{% if commits | filter(attribute="group", value="Maintenance") | length > 0 %}
+Documentation and maintenance updates.
+{% endif %}
 """
 trim = true
 
@@ -40,5 +45,5 @@ commit_parsers = [
   { message = "^refactor", group = "Changed" },
   { message = "^perf", group = "Performance" },
   { message = "^revert", group = "Removed" },
-  { message = "^(build|chore|ci|docs|infra|style|test)", skip = true },
+  { message = "^(build|chore|ci|docs|infra|style|test)", group = "Maintenance" },
 ]
