@@ -6,12 +6,14 @@ function Show-Banner {
         Writes a blank line, a box with a side character on every line, and
         another blank line, all in cyan, at the current indent. Each line of
         the text is centered on its own; when it cannot be centered exactly,
-        the extra column goes on the right. The box spans the console less
-        the indent, or 80 columns when there is no window to measure or
-        standard output is redirected. A line break in the text starts a new
-        line. Text is not wrapped: a line wider than the box widens it. Width
-        is counted in characters, so wide characters, emoji and color codes in
-        the text can push the right border out of line.
+        the extra column goes on the right. The box is as wide as the
+        console, less the indent. The console is taken as 80 columns wide when
+        there is no window to measure or standard output is redirected.
+
+        A line break in the text starts a new line, at the same indent. Text
+        is not wrapped: a line wider than the box widens it. Width is counted
+        in characters, so wide characters, emoji and color codes in the text
+        can push the right border out of line.
     .PARAMETER Text
         The text to print. A line break starts a new line.
     .PARAMETER Trim

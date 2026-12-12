@@ -21,14 +21,16 @@ function Reset-Indent {
         try {
             Push-Indent
             Invoke-Build
+            Pop-Indent
         }
         catch {
             Reset-Indent
             throw
         }
 
-        Puts the indent back to zero before the error reaches the caller,
-        whatever levels the failed build left behind.
+        Takes the level off when the build succeeds. When it fails, puts the
+        indent back to zero before the error reaches the caller, whatever
+        levels the failed build left behind.
     .LINK
         https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.ConsoleOutput/README.md
     .LINK

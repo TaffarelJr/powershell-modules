@@ -7,12 +7,15 @@ function Clear-Tally {
     .DESCRIPTION
         With no tag, clears every counter, the default counter included. With
         tags, clears only those: the counters are independent, so clearing A
-        does not lower B, whatever was added under both. Clearing a tag
-        nothing was added under changes nothing and is not an error.
+        does not lower B, whatever was added under both. Names are not
+        case-sensitive, so clearing aBC clears Abc, and the tag (untagged)
+        clears the default counter. Clearing a tag nothing was added under
+        changes nothing and is not an error.
     .PARAMETER Tag
-        The tags to clear. A null, empty or blank tag is refused rather than
-        taken to mean every counter, so a variable that turned out empty cannot
-        clear everything. Omit it to clear every counter.
+        The tags to clear: one line each, with no space at either end. A null,
+        empty or blank tag is refused rather than taken to mean every counter,
+        so a variable that turned out empty cannot clear everything. Omit it to
+        clear every counter.
     .INPUTS
         None.
     .OUTPUTS

@@ -321,9 +321,25 @@ function Format-Parameter {
 
     $facts.Add('- **Required:** ' + $(if ($Parameter.Required) { 'yes' } else { 'no' }))
     $facts.Add('- **Position:** ' + $Parameter.Position)
+    $aliases = @($Parameter.Aliases)
+    if ($aliases.Count -gt 0) {
+        $shown = $aliases | ForEach-Object { ConvertTo-CodeSpan -Text "-$_" }
+        $facts.Add('- **Aliases:** ' + ($shown -join ', '))
+    }
+
+    $sets = @($Parameter.Sets)
+    if ($sets.Count -gt 0) {
+        $shown = $sets | ForEach-Object { ConvertTo-CodeSpan -Text $_ }
+        $facts.Add('- **Parameter sets:** ' + ($shown -join ', '))
+    }
+
     $default = ''
     if ($Parameter.DefaultValue -and $Parameter.Type -cne 'SwitchParameter') {
         $default = ($Parameter.DefaultValue -replace "`r`n", "`n").Trim()
+    }
+
+    if ($default -match '^\$(script|global|local|private|using):') {
+        $default = ''
     }
 
     $multiLine = $default.Contains("`n")
@@ -350,7 +366,9 @@ function Format-RelatedLink {
     <#
     .SYNOPSIS
         Returns the list item for one related link of a command: a web
-        address, a command of the module, or plain text.
+        address, a command of the module, or plain text. The address of the
+        module's own README on the default branch is the module's overview
+        page, which is that README as it was released.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -359,11 +377,20 @@ function Format-RelatedLink {
         [PSCustomObject]$Link,
 
         [Parameter(Mandatory)]
-        [string[]]$Command
+        [string[]]$Command,
+
+        [Parameter(Mandatory)]
+        [string]$ModuleName
     )
 
     $text = [string]$Link.Text
     $uri = [string]$Link.Uri
+    $fullName = Resolve-ModuleName -Name $ModuleName
+    $readme = (Get-RepositoryAddress) + "/blob/main/src/$fullName/README.md"
+    if ($uri -ceq $readme) {
+        return '- ' + (Format-PageLink -Target $ModuleName)
+    }
+
     if ($uri) {
         $label = if ($text) { $text } else { $uri }
         return '- ' + (Format-PageLink -Target $uri -Label $label)
@@ -399,11 +426,8 @@ function Format-CommandPage {
 
     $commonUri = 'https://learn.microsoft.com/en-us/powershell/module/' +
     'microsoft.powershell.core/about/about_commonparameters'
-    $fullName = Resolve-ModuleName -Name $ModuleName
-    $moduleLink = Format-PageLink -Target $ModuleName -Label $fullName
     $blocks = [List[string]]::new()
     $blocks.Add((Get-GeneratedNote))
-    $blocks.Add("$(ConvertTo-CodeSpan -Text $Help.Name) is a command in the $moduleLink module.")
     $blocks.Add((ConvertTo-HelpMarkdown -Text $Help.Synopsis))
     $blocks.Add('## Syntax')
     $blocks.Add((ConvertTo-CodeBlock -Text (@($Help.Syntax) -join "`n") -Language 'powershell'))
@@ -422,12 +446,16 @@ function Format-CommandPage {
         }
     }
 
-    $blocks.Add('## Parameters')
-    foreach ($parameter in @($Help.Parameters)) {
-        $blocks.Add((Format-Parameter -Parameter $parameter))
+    $parameters = @($Help.Parameters)
+    if ($parameters.Count -gt 0) {
+        $blocks.Add('## Parameters')
+        foreach ($parameter in $parameters) {
+            $blocks.Add((Format-Parameter -Parameter $parameter))
+        }
+
+        $blocks.Add("This command supports the [common parameters]($commonUri).")
     }
 
-    $blocks.Add("This command supports the [common parameters]($commonUri).")
     foreach ($section in 'Inputs', 'Outputs') {
         $entries = @($Help.$section | Where-Object { $_ })
         if ($entries.Count -gt 0) {
@@ -436,7 +464,9 @@ function Format-CommandPage {
         }
     }
 
-    $links = @($Help.Links | ForEach-Object { Format-RelatedLink -Link $_ -Command $Command })
+    $links = @($Help.Links | ForEach-Object {
+            Format-RelatedLink -Link $_ -Command $Command -ModuleName $ModuleName
+        })
     if ($links.Count -gt 0) {
         $blocks.Add('## Related links')
         $blocks.Add(($links -join "`n"))
@@ -448,8 +478,11 @@ function Format-CommandPage {
 function Format-ModuleOverview {
     <#
     .SYNOPSIS
-        Returns a module's overview page: its README, then a table of its
-        commands with their synopses.
+        Returns a module's overview page: the introduction of its README, a
+        table of its commands with their synopses, then the rest of the
+        README. Two lines every README carries for its readers on the Gallery
+        are left out: the link back to the collection, which the wiki is, and
+        the pointer to Get-Help, which the command pages are.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -465,6 +498,8 @@ function Format-ModuleOverview {
     )
 
     $body = (($Readme -replace "`r`n", "`n") -replace '\A\s*# [^\n]*\n', '').Trim()
+    $body = $body -replace '(?m)^Part of the \[powershell-modules\] collection\.\n+', ''
+    $body = $body -replace '(?m)^Every function ships full comment-based help[^\n]*\n[^\n]*\n+', ''
     $rows = [List[string]]::new()
     $rows.Add('| Command | Description |')
     $rows.Add('| :--- | :--- |')
@@ -474,12 +509,19 @@ function Format-ModuleOverview {
     }
 
     $changelog = Format-PageLink -Target "$ModuleName-Changelog" -Label 'changelog'
+    $split = [regex]::Match($body, '(?m)^## ')
+    $introduction = if ($split.Success) { $body.Substring(0, $split.Index).Trim() } else { $body }
+    $rest = if ($split.Success) { $body.Substring($split.Index).Trim() } else { '' }
     $blocks = [List[string]]::new()
     $blocks.Add((Get-GeneratedNote))
-    $blocks.Add((Join-WrappedProse -Markdown $body))
+    $blocks.Add((Join-WrappedProse -Markdown $introduction))
     $blocks.Add('## Commands')
     $blocks.Add(($rows -join "`n"))
     $blocks.Add("See the $changelog.")
+    if ($rest) {
+        $blocks.Add((Join-WrappedProse -Markdown $rest))
+    }
+
     return $blocks -join "`n`n"
 }
 
@@ -577,7 +619,7 @@ function Get-HomeIcon {
     param()
 
     $source = (Get-RepositoryAddress).Replace('github.com', 'raw.githubusercontent.com') +
-    '/main/assets/icon.png'
+    '/main/assets/icon.svg'
     return '<p align="center"><img src="' + $source + '" width="96" alt="powershell-modules"></p>'
 }
 
@@ -590,12 +632,11 @@ function Get-HomeIntroduction {
     [OutputType([string])]
     param()
 
-    $collection = Format-PageLink -Target (Get-RepositoryAddress) -Label 'powershell-modules'
     $gallery = 'https://www.powershellgallery.com'
     $feed = Format-PageLink -Target $gallery -Label 'PowerShell Gallery'
-    return "Small, independently versioned PowerShell modules from the $collection " +
-    "collection, published to the $feed. Every command has a page, made from " +
-    'the help of its released version.'
+    return 'Reusable PowerShell, kept in modules so it is written once and can be tested, ' +
+    'which leaves a script with only a few simple calls. Each module is independently ' +
+    "versioned and published to the $feed."
 }
 
 function Format-HomeInstall {
@@ -614,8 +655,7 @@ function Format-HomeInstall {
     $command = "Install-PSResource -Name $fullName"
     $blocks = [List[string]]::new()
     $blocks.Add('## Get started')
-    $blocks.Add('Each module installs on its own from the PowerShell Gallery, ' +
-        'and its page says what it requires:')
+    $blocks.Add('Each module installs on its own, and its page says what it requires:')
     $blocks.Add((ConvertTo-CodeBlock -Text $command -Language 'powershell'))
     return $blocks -join "`n`n"
 }

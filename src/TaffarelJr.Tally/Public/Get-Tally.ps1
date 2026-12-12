@@ -7,38 +7,58 @@ function Get-Tally {
         Returns the count of each tag as a name and a value.
     .DESCRIPTION
         With no tag, every counter: the default counter, (untagged), first,
-        then the others sorted without regard to case. The default counter is
-        always there, at zero until something untagged is added.
+        then the others sorted by ordinal comparison, without regard to case.
+        The default counter is always there, at zero until something untagged
+        is added.
 
         With tags, only those counters, in the order given, a repeated tag
-        once. A tag nothing was added under is left out rather than listed at
-        zero. A tag comes back spelled as you gave it.
+        once. Names are not case-sensitive, and a tag comes back spelled as you
+        gave it. A tag with no counter, because nothing was added under it or
+        it was cleared since, is left out rather than listed at zero; the
+        default counter is the exception: asked for as (untagged), it is always
+        listed. Counting what comes back, @(Get-Tally -Tag A).Count, tells
+        whether A has a counter. A counter exists from the first add under it,
+        even an add of zero, until it is cleared.
 
         Each result is an object with a Name and a Value, a [long]. They are
         data, so the caller decides what to do with them: sort or filter them,
         add up the ones that belong together, pipe them to Show-FieldList in
         TaffarelJr.ConsoleOutput, or to ConvertTo-Json to hand them to another
-        process. Add-Tally reads them back. Add up counts as [long] values:
-        Measure-Object -Sum returns a [double], which loses digits near the top
-        of a [long].
+        process; ConvertTo-Json writes a single result as an object rather than
+        an array, and Add-Tally reads either back. No grand total is kept: add
+        up the results. Add up counts as [long] values: Measure-Object -Sum
+        returns a [double], which can lose digits above 2^53, about 9e15.
     .PARAMETER Tag
-        The tags to read. A null, empty or blank tag is refused rather than
-        taken to mean every counter. Omit it for all of them.
+        The tags to read: one line each, with no space at either end. A null,
+        empty or blank tag is refused rather than taken to mean every counter.
+        Omit it for all of them.
     .INPUTS
         None.
     .OUTPUTS
         System.Management.Automation.PSCustomObject. One for each counter, with
         a Name and a Value.
     .EXAMPLE
-        Add-Tally 5 -Tag A, B
-        Add-Tally 3 -Tag A
+        Clear-Tally
+        Add-Tally 2 -Tag red, blue
+        Add-Tally 4 -Tag red
         Get-Tally
 
-        Returns (untagged) with 0, A with 8, and B with 5.
+        Returns (untagged) with 0, blue with 2, and red with 6.
     .EXAMPLE
-        Get-Tally -Tag B, A, Z
+        Clear-Tally
+        Add-Tally 6 -Tag passed
+        Add-Tally 0 -Tag skipped
+        Get-Tally -Tag skipped, passed, failed
 
-        Returns B with 5 and A with 8, in that order; Z was never added.
+        Returns skipped with 0 and passed with 6, in that order; failed has no
+        counter, so it is left out.
+    .EXAMPLE
+        Clear-Tally
+        Add-Tally 4 -Tag A
+        Get-Tally -Tag A | ConvertTo-Json -Compress
+
+        Returns {"Name":"A","Value":4}, an object rather than an array, which
+        ConvertFrom-Json | Add-Tally reads back.
     .LINK
         https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.Tally/README.md
     .LINK

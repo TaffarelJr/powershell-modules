@@ -12,20 +12,20 @@ function Show-Field {
         A line break in a value is written as it is,
         and the lines after the first are not lined up.
         A line with no value has no trailing spaces.
-        If a line was left open, it is ended first.
     .PARAMETER Name
-        The name to print. It is also read from a Key property,
-        which is what the entries of a dictionary have.
+        The name to print. It cannot be empty or $null. It is also read from
+        a Key property, which is what the entries of a dictionary have.
     .PARAMETER Value
         The value to print. It may be $null or empty.
     .PARAMETER Budget
-        The width of the name column.
+        The width of the name column, 1 or more.
         A shorter name is padded after its colon to this width.
         A longer name is not cut: its value starts one space after the colon.
         Without it, the value follows the colon after one space.
     .INPUTS
         System.Object. Anything with a Name or Key property and a Value
-        property, such as the entries of a dictionary; each is printed in turn.
+        property, such as the entries of a dictionary or the properties of an
+        object; each is printed in turn.
     .OUTPUTS
         None. The line is written to the host.
     .EXAMPLE
@@ -37,6 +37,12 @@ function Show-Field {
         $fields.GetEnumerator() | Show-Field -Budget 10
 
         Prints the two fields with their values in the same column.
+    .EXAMPLE
+        $object = [PSCustomObject]@{ Name = 'tool'; Version = '1.2' }
+        $object.PSObject.Properties | Show-Field -Budget 7
+
+        Prints the two properties of the object, "Name:    tool" and
+        "Version: 1.2", with their values in the same column.
     .LINK
         https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.ConsoleOutput/README.md
     .LINK

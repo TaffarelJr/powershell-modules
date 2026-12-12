@@ -10,17 +10,20 @@ function Invoke-Doing {
         is left with break or continue. Whatever happens, the line is ended, so
         nothing is left open for the next write to run on to.
 
-        What the block writes is passed on once the line has ended, not
-        before, so none of it lands on the end of the open line. When the
-        block throws, its output is not passed on, and the error reaches the
-        caller after the line has ended. A break or continue goes on to the
-        caller's loop after the line has ended.
+        What the block writes to the pipeline is passed on once the line has
+        ended, not before, so none of it lands on the end of the open line.
+        What it writes to the host, or to the error, information, verbose or
+        warning stream, is not held back and runs on to the end of the line.
+        When the block throws, its output is not passed on, and the error
+        reaches the caller after the line has ended. A break or continue goes
+        on to the caller's loop after the line has ended.
 
         The block runs in the caller's own scope, as ForEach-Object's does, so
         a variable it assigns is the caller's variable. A block that writes
         with this module's own commands ends the line first, and its outcome
         is then written on a line of its own, as Show-Done does when no line
-        is open.
+        is open. The warning Pop-Indent writes when there is nothing to pop is
+        the exception, as for Show-Doing.
     .PARAMETER Text
         What is about to be attempted, as Show-Doing takes it.
     .PARAMETER ScriptBlock

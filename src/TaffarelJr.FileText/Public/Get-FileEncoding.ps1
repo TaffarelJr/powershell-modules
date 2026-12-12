@@ -4,11 +4,9 @@ function Get-FileEncoding {
         Returns the encoding a file is written in,
         from the byte order mark it currently starts with.
     .DESCRIPTION
-        Rewriting a file through PowerShell's own defaults is lossy:
-        Set-Content writes UTF-8 without a BOM,
-        so a file that had one loses it,
-        and a UTF-16 file is silently transcoded.
-        Reading the mark and handing it back
+        Reads the byte order mark a file starts with, and only that:
+        the first four bytes, so a large file costs no more than a small one.
+        Handing the encoding back to a rewrite
         keeps a content edit to just the content.
         UTF-8, UTF-16, and UTF-32 marks are recognized,
         in both byte orders where there is a choice.
@@ -28,12 +26,11 @@ function Get-FileEncoding {
         pipeline.
     .PARAMETER Path
         The file to inspect. A relative path is relative to PowerShell's
-        current location. Path strings can be piped in, and so can files from
-        Get-ChildItem (by their FullName or PSPath) and Resolve-Path output
-        (by its Path).
+        current location.
     .INPUTS
         System.String. The path of a file; or any object with a FullName,
-        PSPath, or Path property, such as the files Get-ChildItem returns.
+        PSPath, or Path property, such as the files Get-ChildItem returns
+        and the output of Resolve-Path.
     .OUTPUTS
         System.Text.Encoding. The encoding, which throws on text it cannot map
         instead of substituting a character.

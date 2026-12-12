@@ -1,8 +1,9 @@
 # Custom PowerShell Modules
 
-A personal collection of independently-versioned PowerShell modules,
-published to the PowerShell Gallery for reuse
-in scripts and GitHub Actions workflows across my repositories.
+Reusable PowerShell, kept in modules so it is written once and can be tested,
+which leaves a script with only a few simple calls.
+Each module is independently versioned
+and published to the PowerShell Gallery.
 
 | Module                                                | Description                                                                                                       | Version                                                                  |
 | :---------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
