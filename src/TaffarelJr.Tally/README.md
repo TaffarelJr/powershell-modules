@@ -74,6 +74,26 @@ $json | ConvertFrom-Json | Add-Tally
 Every function ships full comment-based help -
 run `Get-Help <FunctionName> -Full` for its parameters and examples.
 
+## Errors
+
+A parameter that fails validation,
+such as a blank tag or an amount that is not a number,
+is PowerShell's own binding error:
+it ends the call, `-ErrorAction` does not hide it,
+and the script carries on unless it sets `$ErrorActionPreference = 'Stop'`.
+
+The module's own failures are of another kind.
+A count that is not a whole number of an accepted type,
+a name a tag cannot have,
+and an add that would take a count past what a `[long]` holds
+each throw an error that ends the caller's script,
+whatever `-ErrorAction` says,
+unless a `try` and `catch` catches it.
+A failed add changes no count,
+and a dictionary given to `-Counts` is merged all or nothing.
+Pairs piped in are merged one at a time,
+so the pairs before a bad one stay added.
+
 ## Name collisions
 
 Another module may export a command with the same name as one of this module's,

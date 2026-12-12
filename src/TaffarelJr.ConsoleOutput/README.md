@@ -85,6 +85,24 @@ Pop-Indent
 Every function ships full comment-based help -
 run `Get-Help <FunctionName> -Full` for its parameters and examples.
 
+## Errors
+
+A parameter that fails validation, such as an empty field name,
+is PowerShell's own binding error:
+it ends the call, `-ErrorAction` does not hide it,
+and the script carries on unless it sets `$ErrorActionPreference = 'Stop'`.
+`Show-FieldList` checks each entry as it prints it,
+so the fields before an empty name are already shown.
+
+An error from the script block given to `Invoke-Indented` or `Invoke-Doing`
+comes out as it was raised,
+and ends the caller's script unless a `try` and `catch` catches it;
+`-ErrorAction SilentlyContinue` or `Ignore` on the call hides it.
+`Invoke-Doing` ends its line with `failed` first.
+
+The warning `Pop-Indent` writes when nothing was pushed
+becomes an error under `-WarningAction Stop`.
+
 ## Name collisions
 
 Another module may export a command with the same name as one of this module's,
