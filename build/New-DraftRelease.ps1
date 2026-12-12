@@ -12,6 +12,11 @@
     moved on. It is not marked as the latest release, because modules are
     released independently and none is the latest of the repository.
 
+    A module has one draft at a time. Once the new draft exists, the module's
+    drafts for any other version are deleted, so a draft that a later change
+    made out of date does not wait beside it. A draft of another module, and
+    a published release, are never touched.
+
     A tag that already has a published release is refused: a published
     release is never replaced. Everything is checked before anything is
     deleted or created.
@@ -83,6 +88,31 @@ function Invoke-Gh {
     return $output
 }
 
+function Get-OtherDraft {
+    <#
+    .SYNOPSIS
+        Returns the tags of the drafts of the same module as a tag, other than
+        the tag itself.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [object[]]$Release,
+
+        [Parameter(Mandatory)]
+        [string]$Tag
+    )
+
+    $name = (ConvertFrom-ReleaseTag -Tag $Tag).Name
+    foreach ($release in $Release) {
+        $parsed = ConvertFrom-ReleaseTag -Tag $release.tagName
+        $sameModule = $parsed -and $parsed.Name -ceq $name
+        if ($release.isDraft -and $release.tagName -cne $Tag -and $sameModule) {
+            $release.tagName
+        }
+    }
+}
+
 if (-not (ConvertFrom-ReleaseTag -Tag $Tag)) {
     throw "The tag '$Tag' is not <Name>/vX.Y.Z, such as Tally/v0.2.0."
 }
@@ -115,5 +145,10 @@ if ($existing.Count -gt 0) {
 $url = Invoke-Gh -Argument 'release', 'create', $Tag, '--repo', $Repository, '--draft',
 '--title', $Tag, '--notes-file', $NotesPath, '--target', $Commit, '--latest=false'
 $null = Invoke-Gh -Argument 'release', 'upload', $Tag, $Package, '--repo', $Repository, '--clobber'
+
+$stale = @(Get-OtherDraft -Release $releases -Tag $Tag)
+foreach ($draft in $stale) {
+    $null = Invoke-Gh -Argument 'release', 'delete', $draft, '--repo', $Repository, '--yes'
+}
 
 return @($url)[-1]
