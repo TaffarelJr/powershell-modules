@@ -18,7 +18,7 @@ dot-sources across folders. Design every module from the wrapped tool's own
 model for any consumer, not for the repo that happens to call it first.
 
 Before adding a module or a large helper, look for an existing public one
-(PowerShell Gallery, GitHub, PowerShell 7.4 built-ins) with real fetches, never
+(PowerShell Gallery, GitHub, PowerShell's built-ins) with real fetches, never
 from memory, and record the verdict (replace, adopt inside, or keep our own)
 and why in the README or the pull request.
 
@@ -73,7 +73,8 @@ test/
 Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psm1` (no dependencies) or
 `src/TaffarelJr.Git/TaffarelJr.Git.psm1` (with them), and list the exports.
 
-- `#Requires -Version 7.4`, then `Set-StrictMode -Version Latest` and
+- `#Requires -Version` for the version Tally's manifest states, then
+  `Set-StrictMode -Version Latest` and
   `$ErrorActionPreference = 'Stop'`, then the dot-sourcing loop and a literal,
   sorted `Export-ModuleMember -Function` list. A `using namespace` line goes
   right after `#Requires`; module state (`src/TaffarelJr.ConsoleOutput`) goes
@@ -97,7 +98,8 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psm1` (no dependencies) or
 Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
 
 - `ModuleVersion = '0.1.0'` (`repo-workflow`), a new GUID,
-  `PowerShellVersion = '7.4'` and `CompatiblePSEditions = @('Core')`.
+  `PowerShellVersion` as in the manifest you copied, and
+  `CompatiblePSEditions = @('Core')`.
 - `Author` and `CompanyName` are the holder named in `LICENSE`, and `Copyright`
   is `(c) <year> <holder>.` from `LICENSE`'s line (the public-surface test
   checks the exact form).
@@ -125,9 +127,10 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
   or speculation), en-US, wrapped at phrase boundaries.
 - Sections in order: title; one paragraph;
   `Part of the [powershell-modules] collection.`; `## Install`
-  (`Install-PSResource -Name TaffarelJr.<Name>`, then "Requires PowerShell 7.4
-  or later", and for a module that wraps gh: the GitHub CLI (gh) at its
-  minimum version, from https://cli.github.com, signed in with `gh auth login`
+  (`Install-PSResource -Name TaffarelJr.<Name>`, then "Requires PowerShell
+  <PowerShellVersion> or later", and for a module that wraps gh: the GitHub CLI
+  (gh) at its minimum version, from https://cli.github.com, signed in with
+  `gh auth login`
   or given `GH_TOKEN`); `## Usage`; optional `## Good to know` (a module whose
   `Remove-*` commands delete without asking says so here); `## Errors`;
   `## Name collisions`; the link footnote. The public-surface test checks the

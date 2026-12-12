@@ -44,7 +44,7 @@ missing `ModuleVersion`, and no tool notices a missing link, tag or icon. The
 checklist is the check.
 
 - `Author`, `CompanyName` and `Copyright` follow `module-structure`.
-- `PowerShellVersion = '7.4'` and `CompatiblePSEditions = @('Core')` match the
+- `PowerShellVersion` and `CompatiblePSEditions = @('Core')` match the
   `#Requires` line, and the tag `PSEdition_Core` says the same: the tag is what
   the Gallery's edition filter reads, the packer does not derive it, and a
   package without one is treated as Desktop-compatible. Add `Windows`, `Linux`

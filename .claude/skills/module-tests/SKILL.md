@@ -28,8 +28,9 @@ that passes against the old code proves nothing.
 
 - Every file under `Public/` and `Private/` needs its mirrored test file: the
   public-surface test fails without one.
-- Every test file is CRLF without a BOM, opens with `#Requires -Version 7.4`,
-  strict mode and `$ErrorActionPreference = 'Stop'`, imports each module by the
+- Every test file is CRLF without a BOM, opens with `#Requires -Version` for
+  the version the manifests state, strict mode and
+  `$ErrorActionPreference = 'Stop'`, imports each module by the
   path of its `.psd1` (never by name, dependencies first) and ends with
   `exit (Complete-TestRun)`. Only the dependency-throw test imports a `.psm1`.
 - A platform file is `*.Windows.Tests.ps1`; after the TestKit import it starts

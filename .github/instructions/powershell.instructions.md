@@ -5,9 +5,10 @@ description: "PowerShell style for this repository's modules, scripts, manifests
 
 # PowerShell in this repository
 
-- Target PowerShell 7.4 only. A module's root `.psm1`, a script and a test file
-  open with `#Requires -Version 7.4`; a manifest sets
-  `PowerShellVersion = '7.4'` and `CompatiblePSEditions = @('Core')`.
+- Target PowerShell Core only, at the version the manifests state in
+  `PowerShellVersion`. A module's root `.psm1`, a script and a test file open
+  with a `#Requires -Version` for that version; a manifest sets
+  `CompatiblePSEditions = @('Core')`.
 - A root `.psm1` sets `Set-StrictMode -Version Latest` and
   `$ErrorActionPreference = 'Stop'`, dot-sources `Private/` then `Public/`, and
   exports functions by a literal, sorted list. Never export with a wildcard, in
