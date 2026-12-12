@@ -153,10 +153,14 @@ checklist is the check.
 
 ## Publishing
 
-- A release is cut in two steps. `Draft Release` is run from the Actions tab
-  on the default branch with a module, chosen from a list, and optionally a
-  version; without one the version is worked out from the module's commits
-  since its last release. It builds the module into one file, stamps the
+- A release is cut in two steps. `Draft Release` runs by itself when a change
+  under a released module's folder reaches the default branch, whatever the
+  commit type, because the folder is the package: a fix to a help comment is
+  a release like any other. A module's first release, and any other, is drafted
+  from the Actions tab on the default branch with a module, chosen from a list,
+  and optionally a version; without one the version is worked out from the
+  module's commits since its last release. A module keeps one draft, which a
+  newer one replaces. It builds the module into one file, stamps the
   version and the release page link into the built manifest, writes the
   changelog into the package, checks and packs it, attests it, and creates a
   draft release `<Name>/vX.Y.Z` with the `.nupkg` attached. Nothing is
