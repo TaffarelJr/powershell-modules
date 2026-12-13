@@ -150,10 +150,8 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
   under `## [Unreleased]` as `### Added` bullets, edited as the module changes.
 - A new module gets a row in the root `README.md` table: the short name as a
   link, the description, `-` for the version until published, in alphabetical
-  order, and its node in the dependency diagram below it: run
-  `build/Get-DependencyDiagram.ps1 -ReadmePath README.md`, which draws the
-  diagram from the manifests' `RequiredModules`. `test/build` fails when the
-  table or the diagram differs from the modules under `src`.
+  order. The dependency diagram on the wiki's Home page needs no edit: it is
+  drawn from each released manifest's `RequiredModules`.
 - At a module's first release, the `-` becomes a Gallery version badge linked
   to its `<Name>-Changelog` wiki page: copy another published row and its two
   link definitions, changing the name. Later releases need no edit.

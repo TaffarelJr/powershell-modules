@@ -19,8 +19,8 @@
     which GitHub resolves from the wiki's root and from any page.
 
     -ModuleName is a module's short name, such as Tally; -ListedModule is a
-    list of objects with a Name, a Version, a Description and a Commands
-    count.
+    list of objects with a Name, a Version, a Description, a Commands count
+    and Requires, the short names of the modules it requires.
 #>
 using namespace System.Collections.Generic
 
@@ -717,11 +717,79 @@ function Format-HomeAbout {
     return $blocks -join "`n`n"
 }
 
+function Get-DiagramNodeId {
+    <#
+    .SYNOPSIS
+        Returns the id of a module's box in the diagram: its short name with
+        each dot an underscore, behind a prefix so it is never a word Mermaid
+        reads, such as end. A short name holds no underscore, so no two
+        modules share an id.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    return 'm_' + $Name.Replace('.', '_')
+}
+
+function Format-HomeDiagram {
+    <#
+    .SYNOPSIS
+        Returns the diagram of the listed modules, left to right: a box for
+        each, and an arrow from a module to each listed module that requires
+        it, so what builds on a module sits to its right. A requirement that is
+        not listed, or is the module itself, draws nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [PSCustomObject[]]$ListedModule
+    )
+
+    $byName = [SortedDictionary[string, PSCustomObject]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $ListedModule) {
+        $byName[$entry.Name] = $entry
+    }
+
+    $boxes = [List[string]]::new()
+    $arrows = [List[string]]::new()
+    foreach ($entry in $byName.Values) {
+        $to = Get-DiagramNodeId -Name $entry.Name
+        $boxes.Add("    $to[`"$($entry.Name)`"]")
+        $required = [List[string]]::new()
+        foreach ($other in $entry.Requires) {
+            $listed = $null
+            if ($byName.TryGetValue($other, [ref]$listed) -and $listed.Name -cne $entry.Name) {
+                $required.Add($listed.Name)
+            }
+        }
+
+        foreach ($name in @($required | Sort-Object -Unique)) {
+            $arrows.Add('    ' + (Get-DiagramNodeId -Name $name) + " --> $to")
+        }
+    }
+
+    $lines = [List[string]]::new()
+    $lines.Add('flowchart LR')
+    $lines.AddRange($boxes)
+    if ($arrows.Count -gt 0) {
+        $lines.Add('')
+        $lines.AddRange($arrows)
+    }
+
+    return ConvertTo-CodeBlock -Text ($lines -join "`n") -Language 'mermaid'
+}
+
 function Format-Home {
     <#
     .SYNOPSIS
         Returns the wiki's home page: the icon, an introduction, how to
-        install, each module's entry, and where the pages come from.
+        install, the modules and which require which, each module's entry, and
+        where the pages come from.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -738,6 +806,8 @@ function Format-Home {
     if ($ListedModule.Count -gt 0) {
         $blocks.Add((Format-HomeInstall -Example $ListedModule[0]))
         $blocks.Add('## Modules')
+        $blocks.Add('An arrow runs from a module to each module that requires it.')
+        $blocks.Add((Format-HomeDiagram -ListedModule $ListedModule))
         foreach ($entry in $ListedModule) {
             $blocks.Add((Format-HomeModule -Entry $entry))
         }
