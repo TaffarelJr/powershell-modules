@@ -11,10 +11,11 @@
     an overview page, from the module's README; the changelog, as the package
     carries it; and a sidebar for the module's folder. Home and the sidebar
     of the wiki's own pages list every module that has a folder in the wiki,
-    each with the version of its newest release tag, and the description and
-    number of exported commands in its manifest at that tag, so a run for one
-    module keeps the others. A
-    folder in the wiki whose module has no release tag stops every run until
+    each with the version of its newest release tag, and the description,
+    number of exported commands and required modules in its manifest at that
+    tag, so a run for one module keeps the others. Home draws the required
+    modules as a diagram, with the modules that build on another to its right.
+    A folder in the wiki whose module has no release tag stops every run until
     the folder is removed.
 
     A wiki page is addressed by its name alone, wherever its file is, so a
@@ -330,7 +331,10 @@ function Get-ModuleListing {
         [string]$Description,
 
         [Parameter(Mandatory)]
-        [int]$Commands
+        [int]$Commands,
+
+        [AllowEmptyCollection()]
+        [string[]]$Requires = @()
     )
 
     return [PSCustomObject]@{
@@ -338,7 +342,40 @@ function Get-ModuleListing {
         Version     = $Version
         Description = $Description
         Commands    = $Commands
+        Requires    = $Requires
     }
+}
+
+function Get-RequiredModuleName {
+    <#
+    .SYNOPSIS
+        Returns the short names of the modules from this repository that a
+        manifest requires, A to Z. A required module is a name or a table with
+        a ModuleName; one from elsewhere is not drawn, so it is left out.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$Data
+    )
+
+    $names = [List[string]]::new()
+    if ($Data.ContainsKey('RequiredModules')) {
+        foreach ($required in @($Data.RequiredModules)) {
+            $full = [string]$required
+            if ($required -is [hashtable]) {
+                $full = [string]$required.ModuleName
+            }
+
+            if ($full.StartsWith('TaffarelJr.', [StringComparison]::Ordinal)) {
+                $names.Add((Get-ShortModuleName -Module $full))
+            }
+        }
+    }
+
+    $sorted = $names | Sort-Object -Unique
+    return $sorted
 }
 
 function Get-ListedModule {
@@ -387,7 +424,7 @@ function Get-ListedModule {
         $description = [string]$data.Description
         $count = @($data.FunctionsToExport).Count
         $listing = Get-ModuleListing -Name $name -Version $versions[0] -Description $description `
-            -Commands $count
+            -Commands $count -Requires @(Get-RequiredModuleName -Data $data)
         $byName[$name] = $listing
     }
 
@@ -683,8 +720,9 @@ try {
     Assert-PageName -Wiki $wiki -Name $name -Page $pageNames
 
     $description = [string]$content.Manifest.Description
+    $requires = @(Get-RequiredModuleName -Data $content.Manifest)
     $current = Get-ModuleListing -Name $name -Version $version -Description $description `
-        -Commands $command.Count
+        -Commands $command.Count -Requires $requires
     $listed = @(Get-ListedModule -Repository $repository -Wiki $wiki -Current $current)
     $pages = Get-ModulePage -Name $name -Content $content
     $pages['Home.md'] = Format-Home -ListedModule $listed
