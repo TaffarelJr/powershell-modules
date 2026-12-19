@@ -12,7 +12,8 @@ and published to the PowerShell Gallery.
 | [ProcessInvocation](src/TaffarelJr.ProcessInvocation) | Hides what a message could leak - the credential a URL carries, and any secret value you name.                    | -                                                                        |
 | [Tally](src/TaffarelJr.Tally)                         | Tagged counters - add to the count of each tag, read the counts as names and values, or clear them.               | [![Tally version][tallyVersion]][tallyChangelog]                         |
 
-The [wiki][wiki] has a page for every command of every module.
+The [wiki][wiki] has a page for every command of every module,
+and a diagram of which modules depend on which.
 
 <!-- Other repositories -->
 

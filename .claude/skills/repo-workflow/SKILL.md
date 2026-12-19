@@ -33,14 +33,13 @@ when_to_use: >-
   delete it in a later one.
 - A new module is usually three commits, each subject a Conventional Commit:
   `feat: add the TaffarelJr.<Name> module` (source),
-  `docs: document the TaffarelJr.<Name> module` (README, CHANGELOG, its row in
-  the root README table and its node in the dependency diagram, from
-  `build/Get-DependencyDiagram.ps1 -ReadmePath README.md`) and
+  `docs: document the TaffarelJr.<Name> module` (README, CHANGELOG and its row
+  in the root README table) and
   `test: add TaffarelJr.<Name>'s tests` (tests, including its
   `PublicSurface.Tests.ps1`). A module that something else already depends on
   for its own tests may land without the tests commit and get it in a later
-  pull request, once the test runner exists; its row and node still come with
-  its docs commit.
+  pull request, once the test runner exists; its row still comes with its
+  docs commit.
 - Every module stays `0.1.0` until real Gallery publishing starts: no version
   bumps (`module-structure`, `publishing-modules`).
 
