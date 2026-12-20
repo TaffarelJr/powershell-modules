@@ -14,6 +14,10 @@ The format follows [Keep a Changelog][changelog], and the module follows
   except its passing cases, then the totals, and returns the run with an exit
   code. A file is Passed, Skipped, Failed, Errored, TimedOut or NotStarted, and
   one that ends without TestKit's counts has not passed.
+- `TestSettings.psd1` in a folder: collections of files that run one after
+  another, exclusive files that run alone after the rest, a time limit for the
+  folder and for a single file, and the largest files first. A settings file
+  that is wrong is refused, with every problem named, before any file starts.
 
 <!-- Public URIs (alphabetical) -->
 

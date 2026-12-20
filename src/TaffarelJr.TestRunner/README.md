@@ -40,6 +40,36 @@ the number of processors unless given,
 and `1` runs them one after another.
 `-TimeoutSeconds` is how long a file may run, 300 unless given.
 
+A folder given to `-Path` may hold a `TestSettings.psd1`,
+a data file, so nothing in it runs,
+which says what the files in the folder need.
+Every setting is optional:
+
+```powershell
+@{
+    TimeoutSeconds = 120
+    Timeouts       = @{ 'Slow.Tests.ps1' = 900 }
+    Collections    = @{
+        GitConfig = @('Get-GitConfig.Tests.ps1', 'Set-GitConfig.Tests.ps1')
+    }
+    Exclusive      = @('Timing.Tests.ps1')
+}
+```
+
+- `TimeoutSeconds` is how long the folder's files may run
+  when the call does not give `-TimeoutSeconds`.
+  `Timeouts` gives a file's own limit, which wins over both.
+- The files of a collection run one after another, in the order listed,
+  while the other files run beside them.
+- An exclusive file runs alone, after every other file has ended,
+  and a collection that lists one runs alone as a whole.
+- A file is named by its path under the folder and ends in `.Tests.ps1`.
+  A file that `-Include` or `-Exclude` leaves out
+  is left out of its collection too.
+
+Of the files that can start together, the largest start first,
+so that a long file does not start last.
+
 Each file's result is shown as it ends.
 A file that passed is a single line.
 A file that did not pass is shown with everything it printed
@@ -89,10 +119,14 @@ it ends the call, `-ErrorAction` does not hide it,
 and the script carries on unless it sets `$ErrorActionPreference = 'Stop'`.
 
 The module's own failures are of another kind.
-A path that does not exist and a search that finds no test file
+A path that does not exist, a search that finds no test file,
+and a `TestSettings.psd1` that is wrong
 each throw an error that ends the caller's script,
 whatever `-ErrorAction` says,
 unless a `try` and `catch` catches it.
+A settings file with an unknown setting, a value of the wrong kind,
+a file that does not exist, or a file listed twice
+is refused with all of its problems in one error, before any file starts.
 A file that fails is not an error:
 `Invoke-TestRun` returns normally, and `Succeeded` and `ExitCode` say how it went.
 
