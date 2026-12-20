@@ -19,9 +19,8 @@ function Read-TestResult {
         has not passed, whatever its exit code says.
     .PARAMETER Record
         What the worker emitted for the file: Item, Started, ExitCode,
-        TimedOut, Output, ErrorOutput, Seconds and Failure.
-    .PARAMETER TimeoutSeconds
-        The time limit the file ran under, for the reason given on a timeout.
+        TimedOut, Output, ErrorOutput, Seconds and Failure. The Item carries
+        the time limit the file ran under, for the reason given on a timeout.
     .OUTPUTS
         Name, Path, Verdict, Reason (empty for a plain pass), Passed and Failed
         (the cases), ExitCode, Seconds, Output and ErrorOutput.
@@ -30,10 +29,7 @@ function Read-TestResult {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory)]
-        [PSCustomObject]$Record,
-
-        [Parameter(Mandatory)]
-        [int]$TimeoutSeconds
+        [PSCustomObject]$Record
     )
 
     $output = [string[]]@($Record.Output)
@@ -52,7 +48,7 @@ function Read-TestResult {
     }
     elseif ($Record.TimedOut) {
         $verdict = 'TimedOut'
-        $reason = "still running after $TimeoutSeconds s, so it was stopped"
+        $reason = "still running after $($Record.Item.TimeoutSeconds) s, so it was stopped"
     }
     elseif (-not $summary) {
         $verdict = 'Errored'

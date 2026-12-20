@@ -45,9 +45,7 @@ function Find-TestFile {
     $options = [WildcardOptions]'IgnoreCase, CultureInvariant'
     $including = @($Include | ForEach-Object { [WildcardPattern]::new($_, $options) })
     $excluding = @($Exclude | ForEach-Object { [WildcardPattern]::new($_, $options) })
-    $ignoreCase = $IsWindows -or $IsMacOS
-    $comparer = $ignoreCase ? [StringComparer]::OrdinalIgnoreCase : [StringComparer]::Ordinal
-    $seen = [HashSet[string]]::new($comparer)
+    $seen = [HashSet[string]]::new((Get-PathComparer))
     $found = [List[object]]::new()
 
     foreach ($entry in $Path) {
@@ -57,7 +55,7 @@ function Find-TestFile {
             $files = @([FileInfo]::new($entry))
         }
         elseif (Test-Path -LiteralPath $entry -PathType Container) {
-            $root = $entry
+            $root = [Path]::TrimEndingDirectorySeparator([Path]::GetFullPath($entry))
             $search = @{
                 File        = $true
                 Filter      = '*.Tests.ps1'
@@ -84,8 +82,10 @@ function Find-TestFile {
             $relative = [Path]::GetRelativePath($root, $file.FullName)
             $name = $relative -replace '\.Tests\.ps1\z' -replace '\.ps1\z'
             $found.Add([PSCustomObject]@{
-                    Name = $name.Replace('\', '/')
-                    Path = $file.FullName
+                    Folder = $named ? $null : $root
+                    Name   = $name.Replace('\', '/')
+                    Path   = $file.FullName
+                    Size   = $file.Length
                 })
         }
     }

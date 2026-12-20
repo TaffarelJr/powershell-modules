@@ -13,6 +13,25 @@ function Invoke-TestRun {
         instead of waiting. A file still running at the time limit is stopped
         together with the processes it started.
 
+        A folder may hold TestSettings.psd1, a data file, so nothing in it runs,
+        with these optional settings:
+
+        TimeoutSeconds  how long the folder's files may run, unless
+                        -TimeoutSeconds is given.
+        Timeouts        a table of file names and the seconds each may run, which
+                        wins over the other two.
+        Collections     a table of names and lists of files. The files of a
+                        collection run one after another, in the order listed,
+                        while other files run beside them.
+        Exclusive       files that run alone, after every other file has ended.
+                        A collection that lists one runs alone as a whole.
+
+        A file is named by its path under the folder and ends in .Tests.ps1.
+        An unknown setting, a value of the wrong kind, a file that does not
+        exist, and a file listed twice are all named in one error, before any
+        file starts. Of the files that can start together, the largest start
+        first, so that a long file does not start last.
+
         A file's result is read from what TestKit prints: its closing line of
         counts, the lines that mark a skip or an empty file, and its exit
         code. The verdict is one of:
@@ -50,7 +69,8 @@ function Invoke-TestRun {
         processors. With 1 the files run one after another.
     .PARAMETER TimeoutSeconds
         How long a file may run before it is stopped, from 1 to 86400. The
-        default is 300.
+        default is 300. A value given here wins over a folder's TimeoutSeconds
+        setting, and a file's own entry in Timeouts wins over both.
     .INPUTS
         None.
     .OUTPUTS
@@ -105,13 +125,23 @@ function Invoke-TestRun {
         throw 'No test file was found.'
     }
 
-    $worker = @{
-        Item           = $files
-        ModulePath     = Get-ProcessInvocationPath
-        Program        = Join-Path -Path $PSHOME -ChildPath 'pwsh'
-        ThrottleLimit  = $ThrottleLimit
+    $grouping = @{
+        File           = $files
+        Setting        = @(Get-TestSetting -File $files)
+        TimeoutGiven   = $PSBoundParameters.ContainsKey('TimeoutSeconds')
         TimeoutSeconds = $TimeoutSeconds
     }
+    $items = @(Group-TestFile @grouping)
+    $worker = @{
+        ModulePath = Get-ProcessInvocationPath
+        Program    = Join-Path -Path $PSHOME -ChildPath 'pwsh'
+    }
+    $together = @($items | Where-Object { -not $_.Exclusive })
+    $alone = @($items | Where-Object { $_.Exclusive })
+    $batches = @(
+        @{ Item = $together; ThrottleLimit = $ThrottleLimit }
+        @{ Item = $alone; ThrottleLimit = 1 }
+    )
     $tags = Get-TestTallyTag
     $results = [List[object]]::new()
     $clock = [Stopwatch]::StartNew()
@@ -119,12 +149,28 @@ function Invoke-TestRun {
     try {
         Clear-Tally -Tag $tags
         $noun = $files.Count -eq 1 ? 'file' : 'files'
-        Show-Header "Running $($files.Count) test $noun, up to $ThrottleLimit at a time"
-        Invoke-TestWorker @worker | ForEach-Object {
-            $result = Read-TestResult -Record $_ -TimeoutSeconds $TimeoutSeconds
-            Show-TestFileResult -Result $result
-            Add-TestTally -Result $result
-            $results.Add($result)
+        $header = "Running $($files.Count) test $noun, up to $ThrottleLimit at a time"
+        $lonely = 0
+        foreach ($item in $alone) {
+            $lonely += $item.File.Count
+        }
+
+        if ($lonely -gt 0) {
+            $header += ", $lonely of them alone at the end"
+        }
+
+        Show-Header $header
+        foreach ($batch in $batches) {
+            if ($batch.Item.Count -eq 0) {
+                continue
+            }
+
+            Invoke-TestWorker @worker @batch | ForEach-Object {
+                $result = Read-TestResult -Record $_
+                Show-TestFileResult -Result $result
+                Add-TestTally -Result $result
+                $results.Add($result)
+            }
         }
 
         $total = Get-TestRunTotal
