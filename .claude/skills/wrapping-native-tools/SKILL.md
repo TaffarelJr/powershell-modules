@@ -78,7 +78,7 @@ the owner's harness, where it is installed.
   into what you parse.
 - A non-zero exit throws with a specific message: the activity, the command
   line (credentials hidden), the exit code or HTTP status, and the tool's own
-  words. A missing tool throws "not found on PATH".
+  words. A tool that cannot be started throws "could not run TOOL (REASON)".
 - A tolerant read is for a call whose failure is an answer (`Test-GitHubApi`:
   404 and 410 are `$false`, anything else throws). Read the stream the tool
   really uses. Some exit 1s mean "no" (`git diff --quiet`,
