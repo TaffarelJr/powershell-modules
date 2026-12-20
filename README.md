@@ -12,6 +12,7 @@ and published to the PowerShell Gallery.
 | [ProcessInvocation](src/TaffarelJr.ProcessInvocation) | Runs external commands, throwing a clear error or reporting the outcome, and hides URL credentials and secrets.   | [![ProcessInvocation version][processInvocationVersion]][processInvocationChangelog] |
 | [Tally](src/TaffarelJr.Tally)                         | Tagged counters - add to the count of each tag, read the counts as names and values, or clear them.               | [![Tally version][tallyVersion]][tallyChangelog]                                     |
 | [TestKit](src/TaffarelJr.TestKit)                     | A small test kit for test files written as plain scripts - counted assertions, an exit code, and skipping.        | [![TestKit version][testKitVersion]][testKitChangelog]                               |
+| [TestRunner](src/TaffarelJr.TestRunner)               | Runs test files, each in a process of its own and several at once, and shows the results as they end.             | -                                                                                    |
 
 The [wiki][wiki] has a page for every command of every module,
 and a diagram of which modules depend on which.
