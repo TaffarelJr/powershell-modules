@@ -11,6 +11,7 @@
     CompatiblePSEditions = @('Core')
 
     FunctionsToExport = @(
+        'Assert-Equal'
         'Assert-That'
         'Complete-TestRun'
         'Skip-TestRun'
