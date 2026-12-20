@@ -38,14 +38,15 @@ function Get-Tally {
         System.Management.Automation.PSCustomObject. One for each counter, with
         a Name and a Value.
     .EXAMPLE
-        Clear-Tally
+        Clear-Tally -Tag '(untagged)', red, blue
         Add-Tally 2 -Tag red, blue
         Add-Tally 4 -Tag red
         Get-Tally
 
-        Returns (untagged) with 0, blue with 2, and red with 6.
+        Returns every counter: (untagged) with 0, blue with 2, and red with 6,
+        besides any others the process holds.
     .EXAMPLE
-        Clear-Tally
+        Clear-Tally -Tag passed, skipped, failed
         Add-Tally 6 -Tag passed
         Add-Tally 0 -Tag skipped
         Get-Tally -Tag skipped, passed, failed
@@ -53,7 +54,7 @@ function Get-Tally {
         Returns skipped with 0 and passed with 6, in that order; failed has no
         counter, so it is left out.
     .EXAMPLE
-        Clear-Tally
+        Clear-Tally -Tag A
         Add-Tally 4 -Tag A
         Get-Tally -Tag A | ConvertTo-Json -Compress
 

@@ -46,8 +46,8 @@ function Add-Tally {
         The counts are kept for the whole process and are safe to add to from
         any runspace, those of ForEach-Object -Parallel included. They last as
         long as the process does, through a re-import of the module or an
-        import in another runspace. Only Clear-Tally resets them. Counts do not
-        pass between processes except by being merged in.
+        import in another runspace. Only Clear-Tally resets them, a tag at a
+        time. Counts do not pass between processes except by being merged in.
 
         An add that would take a count past what a [long] holds is refused with
         a terminating error, and changes no count at all, the counts of its
@@ -70,10 +70,10 @@ function Add-Tally {
     .OUTPUTS
         None. The counts are kept; nothing is written.
     .EXAMPLE
-        Clear-Tally
+        Clear-Tally -Tag '(untagged)'
         Add-Tally 10
         Add-Tally -Amount -3
-        Get-Tally
+        Get-Tally -Tag '(untagged)'
 
         Returns (untagged) with the value 7: an add with no tag goes to the
         default counter, and a negative amount takes away.
@@ -82,7 +82,7 @@ function Add-Tally {
 
         Adds one to passed and to "run 42:passed".
     .EXAMPLE
-        Clear-Tally
+        Clear-Tally -Tag A, B
         Add-Tally -Counts @{ A = 2; B = 5 }
         Add-Tally -Counts @{ a = 1 }
         Get-Tally -Tag A, B
