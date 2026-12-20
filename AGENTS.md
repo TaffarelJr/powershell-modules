@@ -24,9 +24,12 @@ them under `test/<ModuleName>/`, and each module's README says what it does.
 - Tests use `TaffarelJr.TestKit`, not Pester blocks, and every case marks
   `# Arrange`, `# Act` and `# Assert`. Run only the module you changed:
   `pwsh -NoProfile -File test/Invoke-Tests.ps1 -Module <Name>` (the unit
-  tests, no reports); add `-Integration` for the real-tool files and
-  `-Coverage` for the reports. CI runs the same per affected module; a child
-  `pwsh` in a test is only for a claim about the process exit status.
+  tests, each file in a process of its own through `TaffarelJr.TestRunner`);
+  add `-Integration` for the real-tool files. The test kit, the runner and
+  the module's `RequiredModules` are installed from the Gallery, and the
+  script prints the `Install-PSResource` line when one is missing. CI runs the
+  same per affected module; a child `pwsh` in a test is only for a claim about
+  the process exit status.
 - The published package is one `.psm1` built by `build/Build-Module.ps1`, so
   a function file never uses `$PSScriptRoot`. The `Draft Release` and
   `Publish Module` workflows release one module at a time, on the tag
