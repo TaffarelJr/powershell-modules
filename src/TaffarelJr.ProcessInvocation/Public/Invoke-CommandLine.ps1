@@ -25,18 +25,33 @@ function Invoke-CommandLine {
         already at its end, so a tool that asks a question reads no answer
         instead of waiting, unseen, for one.
 
+        Output is decoded as UTF-8, and the console's code pages are pinned to
+        UTF-8 for the call, so a tool that writes to the console's code page
+        writes UTF-8. A tool that always writes UTF-16 or a legacy code page
+        comes back garbled.
+
+        An argument that cmd.exe would act on, any of " & | < > ^ %, is refused
+        with a throw for a batch file. So is an argument that is exactly --%
+        for a program, because PowerShell drops it there, unless -Environment
+        or -TimeoutSeconds runs the program directly, which passes it as it is.
+        cmd.exe also splits a batch file's argument at ; , and =, and drops an
+        empty one, so the batch file's own %1 and %2 can be shifted.
+
         Merged output keeps the order the lines arrived in. $LASTEXITCODE is
         left holding the command's exit code.
 
         With -Verbose, the command line is written to the verbose stream before
         the command runs, with credentials and -Mask values hidden as in a
-        failure message. What goes to -StdIn is never shown. A caller's own
-        -Verbose, or its $VerbosePreference, reaches this command even from
-        another module.
+        failure message. What goes to -StdIn, and the values of -Environment,
+        are never shown. A caller's own -Verbose, or its $VerbosePreference,
+        reaches this command even from another module.
 
         A failure is a terminating error for this call. Under -ErrorAction
         SilentlyContinue or Ignore it still ends the call, so no output is
         returned for a command that failed.
+
+        This command has no -WhatIf of its own: it runs what the caller hands
+        it, so the caller that decided to change something holds the guard.
     .PARAMETER Activity
         What was being attempted, as a phrase that reads before "failed".
     .PARAMETER Command
@@ -45,7 +60,8 @@ function Invoke-CommandLine {
         function, cmdlet, or script run as the command gets no pipeline input
         unless -StdIn is given, so it binds as it would called directly. A
         relative path is looked up where the command runs: in -WorkingDirectory
-        when one is given.
+        when one is given. A wildcard character in it is part of the name, not
+        a pattern.
     .PARAMETER Argument
         One element per argument, as an explicit array; -Arguments is an alias.
         The arguments of a PowerShell function, cmdlet, or script are
@@ -53,11 +69,12 @@ function Invoke-CommandLine {
         not as the parameter -Y. An empty string, an empty array, and $null are
         all allowed.
     .PARAMETER StdIn
-        Piped to the command instead of appearing in its arguments. Use this
-        for a value that must not reach the console: the failure message
-        renders the whole argument vector, so a secret passed as an argument,
-        other than a URL's credential, would be printed by it unless -Mask
-        names it. A command that exits without reading it is not a failure.
+        Piped to the command instead of appearing in its arguments, as UTF-8
+        with no byte order mark, followed by a line break. Use this for a value
+        that must not reach the console: the failure message renders the whole
+        argument vector, so a secret passed as an argument, other than a URL's
+        credential, would be printed by it unless -Mask names it. A command
+        that exits without reading it is not a failure.
     .PARAMETER WorkingDirectory
         The directory to run in, a folder on disk. A missing one throws as a
         command that could not start; one on another provider, such as
@@ -71,11 +88,12 @@ function Invoke-CommandLine {
         run directly, so it must be an executable, not a PowerShell function,
         alias, or script.
     .PARAMETER TimeoutSeconds
-        How long the whole call may take before the command is killed, along
-        with the processes it started, and the call throws; one whose own
-        parent has already exited cannot be found and keeps running, and the
-        call gives up on the output it holds open after a short grace. Like
-        -Environment, it runs the command directly.
+        How long the whole call may take, 1 to 86400 seconds, before the
+        command is killed, along with the processes it started, and the call
+        throws, leaving $LASTEXITCODE at 124. One whose own parent has already
+        exited cannot be found and keeps running, and the call gives up on the
+        output it holds open after a short grace. Like -Environment, it runs
+        the command directly.
     .PARAMETER SeparateStderr
         Returns only stdout, so a warning on stderr cannot end up in what the
         caller parses. Stderr still appears in a failure message.
@@ -84,12 +102,14 @@ function Invoke-CommandLine {
         - the activity, each word of the command line, the reason, and each
         line the command printed - and in the verbose line. Each is replaced by
         *** as Hide-MaskedValue does, so a value of fewer than four characters
-        is ignored, and $null or an empty entry is too. What the command
-        returns on success is not changed, and neither is an error a PowerShell
-        function run as the command raises itself. Plain text only: a
-        SecureString is refused, since it would hide just its type name. Give a
-        secret by variable: PowerShell's own error view quotes the line of the
-        calling script, so a secret written in it is shown there.
+        is ignored, and $null or an empty entry is too. In the lines the
+        command printed, a value that holds a line break is hidden a line of it
+        at a time. What the command returns on success is not changed, and
+        neither is an error a PowerShell function run as the command raises
+        itself. Plain text only: a SecureString is refused, since it would hide
+        just its type name. Give a secret by variable: PowerShell's own error
+        view quotes the line of the calling script, so a secret written in it is
+        shown there.
     .INPUTS
         None.
     .OUTPUTS
