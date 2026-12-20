@@ -15,7 +15,11 @@
         'Assert-That'
         'Assert-Throws'
         'Complete-TestRun'
+        'Get-HostOutput'
+        'Get-WarningOutput'
+        'Get-WhatIfOutput'
         'Skip-TestRun'
+        'Use-SplitLocation'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()
