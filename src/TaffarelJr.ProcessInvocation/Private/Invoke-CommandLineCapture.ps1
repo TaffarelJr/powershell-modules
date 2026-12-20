@@ -35,14 +35,15 @@ function Invoke-CommandLineCapture {
         not a PowerShell function, alias, or script.
 
         A command that cannot be started at all, whether not found, not
-        executable, or in no such working directory, is reported rather than
-        thrown, so each caller decides what that means: Started is $false,
-        ExitCode is 127 (the shell's own "command not found"), and Output is the
-        reason, with any credential a URL in it carries hidden.
+        executable, given arguments a PowerShell command cannot bind, or in no
+        such working directory, is reported rather than thrown, so each caller
+        decides what that means: Started is $false, ExitCode is 127 (the
+        shell's own "command not found"), and Output is the reason, with any
+        credential a URL in it carries hidden.
 
-        It is the one place every call passes through, so it is where the command
-        line is written to the verbose stream, before anything runs. What it
-        returns is not masked: each caller decides what to show.
+        It is the one place every call passes through, so it is where the
+        command line is written to the verbose stream, before anything runs.
+        What it returns is not masked: each caller decides what to show.
     .PARAMETER Command
         The command to run. Through the call operator a PowerShell function or
         alias of the same name runs ahead of an executable, as it would typed at
@@ -50,8 +51,8 @@ function Invoke-CommandLineCapture {
     .PARAMETER Arguments
         One element for each argument.
     .PARAMETER StdIn
-        Piped to the command, as UTF-8 with no byte-order mark, ended with one
-        newline.
+        Piped to the command, as UTF-8 with no byte-order mark, followed by a
+        line break.
     .PARAMETER WorkingDirectory
         The folder to run in.
     .PARAMETER Environment
@@ -92,6 +93,8 @@ function Invoke-CommandLineCapture {
     )
 
     Assert-CommandLineEnvironment -Environment $Environment
+
+    $global:LASTEXITCODE = 0
 
     $verbose = @{
         Command   = $Command
