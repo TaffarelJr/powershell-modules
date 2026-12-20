@@ -205,7 +205,8 @@ and throws for a blank value and for a leading `-`, because `Mandatory` on an
   pipeline while holding one (`Get-Tally`).
 - Display text goes through `TaffarelJr.ConsoleOutput`. `Write-Host` is for
   what that module cannot do (a prompt left open on its line) or where a
-  module cannot depend on it (TestKit, RequiredModules), and carries a
+  module cannot depend on it (RequiredModules, and TestKit, which requires no
+  module so that the code its tests check cannot hide a failure), and carries a
   `SuppressMessage` whose Justification says the text is for the person at the
   console, not data. Diagnostics use `Write-Verbose`.
 - A thrown message names the failing activity and the reason; for a native
