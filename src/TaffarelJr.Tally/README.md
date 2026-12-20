@@ -19,8 +19,8 @@ Requires PowerShell 7.6 or later.
 ```powershell
 Import-Module TaffarelJr.Tally
 
-# Counters outlive a re-import, so start from zero
-Clear-Tally
+# Counters outlive a re-import, so start these from zero
+Clear-Tally -Tag A, B
 
 Add-Tally 5 -Tag A, B
 Add-Tally 3 -Tag A
@@ -46,17 +46,27 @@ $total
 # 4
 ```
 
+`Clear-Tally` clears only the tags it is given,
+so a run clears its own counters by name
+and leaves everyone else's alone:
+
+```powershell
+Get-Tally |
+    Where-Object Name -Like 'run 42:*' |
+    ForEach-Object { Clear-Tally -Tag $_.Name }
+```
+
 To hand counts to another process,
 print them as JSON in one and merge them in the other:
 
 ```powershell
-Clear-Tally
+Clear-Tally -Tag hit, miss
 Add-Tally 3 -Tag hit
 Add-Tally 1 -Tag miss
-$json = Get-Tally | ConvertTo-Json -Compress
+$json = Get-Tally -Tag hit, miss | ConvertTo-Json -Compress
 $json
 
-# [{"Name":"(untagged)","Value":0},{"Name":"hit","Value":3},{"Name":"miss","Value":1}]
+# [{"Name":"hit","Value":3},{"Name":"miss","Value":1}]
 
 # In the other process, with that text in $json
 $json | ConvertFrom-Json | Add-Tally
@@ -67,7 +77,9 @@ $json | ConvertFrom-Json | Add-Tally
 - `-Tags` works as well as `-Tag`.
 - The counts are kept for the whole process:
   a re-import of the module keeps them, and every runspace shares them.
-  Only `Clear-Tally` resets them.
+  Only `Clear-Tally` resets them, and only the tags it is given:
+  there is no way to clear every counter,
+  so one script cannot wipe the counts another is keeping.
   Counts do not pass between processes except by being merged in,
   as above.
 
@@ -85,6 +97,7 @@ and the script carries on unless it sets `$ErrorActionPreference = 'Stop'`.
 The module's own failures are of another kind.
 A count that is not a whole number of an accepted type,
 a name a tag cannot have,
+a `Clear-Tally` with no tag,
 and an add that would take a count past what a `[long]` holds
 each throw an error that ends the caller's script,
 whatever `-ErrorAction` says,
