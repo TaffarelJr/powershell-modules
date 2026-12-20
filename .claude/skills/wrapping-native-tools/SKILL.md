@@ -7,7 +7,7 @@ description: >-
   tool, operands, unattended runs, output parsing and exit codes. Use when
   adding, changing or reviewing a function that runs a native tool.
 when_to_use: >-
-  Trigger phrases: wrap a CLI, Invoke-NativeCommand, Invoke-GitCommand,
+  Trigger phrases: wrap a CLI, Invoke-CommandLine, Invoke-GitCommand,
   Invoke-GitHubCommand, gh flag, git flag, editor opened, option injection,
   parse output.
 ---
@@ -21,9 +21,9 @@ the owner's harness, where it is installed.
 
 ## Layers
 
-- `TaffarelJr.ProcessInvocation`: `Invoke-NativeCommand` streams the output
-  lines and throws on a non-zero exit; `Invoke-NativeRead` never throws for the
-  command's own failure and returns one result. `Get-Help` lists their
+- `TaffarelJr.ProcessInvocation`: `Invoke-CommandLine` streams the output
+  lines and throws on a non-zero exit; `Invoke-TolerantCommandLine` never throws
+  for the command's own failure and returns one result. `Get-Help` lists their
   parameters.
 - One helper per tool is the only door to it: `Invoke-GitCommand`,
   `Invoke-GitHubCommand` (`-Tolerant` returns the result instead of throwing),
