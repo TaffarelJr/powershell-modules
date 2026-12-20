@@ -130,10 +130,10 @@ and throws for a blank value and for a leading `-`, because `Mandatory` on an
   `$PSCmdlet.GetVariableValue`, each guarded by `$PSBoundParameters.ContainsKey`
   so the function's own switch wins; the skeleton shows both, and the
   public-surface test checks for them.
-- Plumbing that runs what the caller hands it (`Invoke-NativeCommand`,
-  `Invoke-NativeRead`, `Invoke-GitHubCommand`, a test runner) does not declare
-  `SupportsShouldProcess`: the caller that decided to change something holds
-  the guard, and the plumbing's help says so.
+- Plumbing that runs what the caller hands it (`Invoke-CommandLine`,
+  `Invoke-TolerantCommandLine`, `Invoke-GitHubCommand`, a test runner) does
+  not declare `SupportsShouldProcess`: the caller that decided to change
+  something holds the guard, and the plumbing's help says so.
 - `-WhatIf` does not cross a module boundary outward either. A call into another
   module's changing function sits inside the guard, and the target text hides
   credentials. A built-in cmdlet inherits `$WhatIfPreference` inside the module
@@ -229,9 +229,10 @@ and throws for a blank value and for a leading `-`, because `Mandatory` on an
   }
   ```
 
-- A helper that runs a tool through another module's `Invoke-Native*` passes
-  `-Verbose:$false`, writes its own masked line, and passes any value that may
-  be secret as `-Mask`; otherwise the layer below prints the raw command line.
+- A helper that runs a tool through another module's `Invoke-CommandLine` or
+  `Invoke-TolerantCommandLine` passes `-Verbose:$false`, writes its own masked
+  line, and passes any value that may be secret as `-Mask`; otherwise the layer
+  below prints the raw command line.
 - A module that lists `RequiredModules` imports each at the top of its `.psm1`
   into its own scope (`module-structure`), because a call into another module
   otherwise resolves through the global scope, where a later-loaded command of
