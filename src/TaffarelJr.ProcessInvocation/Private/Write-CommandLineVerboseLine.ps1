@@ -37,8 +37,8 @@ function Write-CommandLineVerboseLine {
 
     $line = Format-CommandLine -Command $Command -Arguments $Arguments -Mask $Mask
     if ($WorkingDirectory) {
-        $masked = Hide-MaskedValue -Text $WorkingDirectory -Mask $Mask
-        $line += " (in $(Hide-UrlCredential -Text $masked))"
+        $folder = Hide-CommandLineSecret -Text $WorkingDirectory -Mask $Mask
+        $line += " (in $folder)"
     }
 
     Write-Verbose "Running: $line"
