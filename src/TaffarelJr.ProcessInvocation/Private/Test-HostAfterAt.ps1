@@ -12,6 +12,10 @@ function Test-HostAfterAt {
         The characters of the text.
     .PARAMETER At
         The index of the @.
+    .PARAMETER NextBracketEnd
+        For each index, the first ] or white space at or after it, or the
+        length of the text, as Get-UrlScan tabulates it. Looking the end of a
+        bracketed address up keeps a long run of @[ from costing a scan each.
     .OUTPUTS
         [bool]
     #>
@@ -22,19 +26,17 @@ function Test-HostAfterAt {
         [char[]]$Char,
 
         [Parameter(Mandatory)]
-        [int]$At
+        [int]$At,
+
+        [Parameter(Mandatory)]
+        [int[]]$NextBracketEnd
     )
 
     $count = $Char.Length
     $start = $At + 1
     $hostEnd = $start
     if ($start -lt $count -and $Char[$start] -ceq '[') {
-        $hostEnd = $start + 1
-        while ($hostEnd -lt $count -and $Char[$hostEnd] -cne ']' -and
-            -not [char]::IsWhiteSpace($Char[$hostEnd])) {
-            $hostEnd++
-        }
-
+        $hostEnd = $NextBracketEnd[$start + 1]
         if ($hostEnd -ge $count -or $Char[$hostEnd] -cne ']') {
             return $false
         }
