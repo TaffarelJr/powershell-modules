@@ -33,8 +33,7 @@ function Resolve-CommandLineWorkingDirectory {
 
     $resolved = Resolve-Path -LiteralPath $Path | Select-Object -First 1
     if ($resolved.Provider.Name -ne 'FileSystem') {
-        $masked = Hide-MaskedValue -Text $Path -Mask $Mask
-        $shown = Hide-UrlCredential -Text $masked
+        $shown = Hide-CommandLineSecret -Text $Path -Mask $Mask
         $provider = $resolved.Provider.Name
         throw "-WorkingDirectory '$shown' is on the $provider provider: give a folder on disk."
     }

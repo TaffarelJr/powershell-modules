@@ -1,5 +1,3 @@
-using namespace System.Collections.Generic
-
 function Split-CommandLineOutputLine {
     <#
     .SYNOPSIS
@@ -21,14 +19,11 @@ function Split-CommandLineOutputLine {
         [string]$Text = ''
     )
 
-    $lines = [List[string]]::new()
-    foreach ($line in [regex]::Split($Text, '\r\n|\r|\n')) {
-        $lines.Add($line)
+    $lines = [regex]::Split($Text, '\r\n|\r|\n')
+    $count = $lines.Count
+    if ($lines[-1] -eq '') {
+        $count--
     }
 
-    if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -eq '') {
-        $lines.RemoveAt($lines.Count - 1)
-    }
-
-    Write-Output $lines
+    return $lines | Select-Object -First $count
 }

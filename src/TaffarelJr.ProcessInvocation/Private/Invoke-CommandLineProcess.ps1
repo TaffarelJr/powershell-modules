@@ -1,8 +1,8 @@
 using namespace System.Collections
-using namespace System.Collections.Generic
 using namespace System.Diagnostics
 using namespace System.Diagnostics.CodeAnalysis
 using namespace System.IO
+using namespace System.Text
 using namespace System.Threading.Tasks
 
 function Invoke-CommandLineProcess {
@@ -24,11 +24,16 @@ function Invoke-CommandLineProcess {
 
         Stdout and stderr stay separate pipes: when they are merged, all of
         stdout comes first, then all of stderr, where the call operator would
-        interleave them as they arrived.
+        interleave them as they arrived. Each pipe is copied into memory by
+        .NET as the process writes, whatever the loop is doing, so a program
+        that writes a lot is never held up by PowerShell, and two pipes cannot
+        deadlock on a full buffer.
 
-        The wait happens in short slices, so stopping the pipeline, with Ctrl+C
-        say, lands within a moment, and a process still running then is killed
-        rather than left behind.
+        The wait happens one task at a time, in short slices, so stopping the
+        pipeline, with Ctrl+C say, lands within a moment, and a process still
+        running then is killed rather than left behind. It is never one wait on
+        several tasks: that one misses completions and sleeps out its whole
+        slice.
 
         The timeout covers the whole call: writing -StdIn, the process itself,
         and reading its output to the end, which a process it started can hold
@@ -45,7 +50,7 @@ function Invoke-CommandLineProcess {
     .PARAMETER Arguments
         One element for each argument.
     .PARAMETER StdIn
-        Written to the process, ended with one newline, and closed. A process
+        Written to the process, followed by a line break, and closed. A process
         that exits without reading it all is not a failure. Omit it and the
         process gets an input that is already at its end, so a tool that asks a
         question reads no answer instead of waiting on the console.
@@ -69,7 +74,7 @@ function Invoke-CommandLineProcess {
     [SuppressMessageAttribute(
         'PSAvoidUsingEmptyCatchBlock',
         '',
-        Justification = 'A process may exit without reading all of its input; that is not a failure.')]
+        Justification = 'A process may exit without reading its input; that is not a failure.')]
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
@@ -105,18 +110,20 @@ function Invoke-CommandLineProcess {
         $process = [Process]::Start($info)
     }
     catch {
-        $reason = Hide-UrlCredential -Text $_.Exception.Message
+        $reason = Hide-UrlCredential -Text ($_.Exception.InnerException ?? $_.Exception).Message
         return Get-NotStartedResult -Reason $reason
     }
 
+    $outputBytes = [MemoryStream]::new()
+    $errorBytes = [MemoryStream]::new()
     try {
         $clock = [Stopwatch]::StartNew()
         $deadline = if ($TimeoutSeconds -gt 0) { $TimeoutSeconds * 1000L } else { [long]::MaxValue }
         $timedOut = $false
         $exited = $process.WaitForExitAsync()
-        $readers = @(
-            Open-CommandLineStreamReader -Stream $process.StandardOutput
-            Open-CommandLineStreamReader -Stream $process.StandardError
+        $copies = @(
+            $process.StandardOutput.BaseStream.CopyToAsync($outputBytes)
+            $process.StandardError.BaseStream.CopyToAsync($errorBytes)
         )
 
         $writing = $null
@@ -128,10 +135,6 @@ function Invoke-CommandLineProcess {
         }
 
         while ($true) {
-            foreach ($reader in $readers) {
-                Read-CommandLineStream -Reader $reader
-            }
-
             if ($null -ne $writing -and $writing.IsCompleted) {
                 $writing = $null
                 try {
@@ -143,15 +146,9 @@ function Invoke-CommandLineProcess {
                 }
             }
 
-            $pending = [List[Task]]::new()
-            foreach ($task in $readers[0].Pending, $readers[1].Pending, $exited, $writing) {
-                if ($null -ne $task -and -not $task.IsCompleted) {
-                    $pending.Add($task)
-                }
-            }
-
-            $finished = $null -eq $readers[0].Pending -and $null -eq $readers[1].Pending -and $exited.IsCompleted
-            if ($finished -and $null -eq $writing) {
+            $tasks = @($writing, $exited, $copies[0], $copies[1])
+            $pending = $tasks.Where({ $null -ne $_ -and -not $_.IsCompleted })
+            if ($pending.Count -eq 0) {
                 break
             }
 
@@ -170,37 +167,35 @@ function Invoke-CommandLineProcess {
                 continue
             }
 
-            if ($pending.Count -gt 0) {
-                $null = [Task]::WaitAny($pending.ToArray(), 200)
-            }
+            $null = [Task]::WaitAny([Task[]]@($pending[0]), 100)
         }
 
         $exitCode = if ($timedOut) { 124 } else { $process.ExitCode }
     }
     finally {
-        if (-not $process.HasExited) {
-            $process.Kill($true)
+        try {
+            if (-not $process.HasExited) {
+                $process.Kill($true)
+            }
         }
-
-        $process.Dispose()
+        finally {
+            $process.Dispose()
+        }
     }
 
-    $outputLines = [List[string]]::new()
-    $errorLines = [List[string]]::new()
-    $outputText = $readers[0].Text.ToString()
-    $errorText = $readers[1].Text.ToString()
-    $outputLines.AddRange([string[]]@(Split-CommandLineOutputLine -Text $outputText))
-    $errorLines.AddRange([string[]]@(Split-CommandLineOutputLine -Text $errorText))
+    $decoder = [UTF8Encoding]::new($false)
+    $outputLines = @(Split-CommandLineOutputLine -Text $decoder.GetString($outputBytes.ToArray()))
+    $errorLines = @(Split-CommandLineOutputLine -Text $decoder.GetString($errorBytes.ToArray()))
     if (-not $SeparateStderr) {
-        $outputLines.AddRange($errorLines)
-        $errorLines.Clear()
+        $outputLines += $errorLines
+        $errorLines = @()
     }
 
     return @{
         Started     = $true
         ExitCode    = $exitCode
-        Output      = $outputLines.ToArray()
-        ErrorOutput = $errorLines.ToArray()
+        Output      = [string[]]$outputLines
+        ErrorOutput = [string[]]$errorLines
         TimedOut    = $timedOut
     }
 }

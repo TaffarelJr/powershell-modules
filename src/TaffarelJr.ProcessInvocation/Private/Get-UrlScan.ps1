@@ -15,6 +15,8 @@ function Get-UrlScan {
         - NextSeparator: the first / or : at or after it, or the length.
         - NextTokenEnd: the first / or : or white space at or after it, or the
           length.
+        - NextBracketEnd: the first ] or white space at or after it, or the
+          length.
         - PreviousAt: the index of the last @ before it, or -1.
         - PreviousHostAt: the index of the last @ before it that a host and a
           slash follow, or -1.
@@ -25,7 +27,7 @@ function Get-UrlScan {
         The text to index.
     .OUTPUTS
         An object with the characters of the text (Chars), their number
-        (Count) and the six tables.
+        (Count) and the tables.
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
@@ -47,16 +49,21 @@ function Get-UrlScan {
     $nextScheme = [int[]]::new($count + 1)
     $nextSeparator = [int[]]::new($count + 1)
     $nextTokenEnd = [int[]]::new($count + 1)
+    $nextBracketEnd = [int[]]::new($count + 1)
     $nextScheme[$count] = $count
     $nextSeparator[$count] = $count
     $nextTokenEnd[$count] = $count
+    $nextBracketEnd[$count] = $count
     for ($index = $count - 1; $index -ge 0; $index--) {
         $char = $chars[$index]
         $separator = $char -ceq '/' -or $char -ceq ':'
         $nextScheme[$index] = if ($isScheme[$index]) { $index } else { $nextScheme[$index + 1] }
         $nextSeparator[$index] = if ($separator) { $index } else { $nextSeparator[$index + 1] }
-        $tokenEnd = $separator -or [char]::IsWhiteSpace($char)
+        $isWhiteSpace = [char]::IsWhiteSpace($char)
+        $tokenEnd = $separator -or $isWhiteSpace
         $nextTokenEnd[$index] = if ($tokenEnd) { $index } else { $nextTokenEnd[$index + 1] }
+        $bracketEnd = $char -ceq ']' -or $isWhiteSpace
+        $nextBracketEnd[$index] = if ($bracketEnd) { $index } else { $nextBracketEnd[$index + 1] }
     }
 
     $previousAt = [int[]]::new($count + 1)
@@ -71,7 +78,7 @@ function Get-UrlScan {
         }
 
         $previousAt[$index + 1] = $index
-        if (Test-HostAfterAt -Char $chars -At $index) {
+        if (Test-HostAfterAt -Char $chars -At $index -NextBracketEnd $nextBracketEnd) {
             $previousHostAt[$index + 1] = $index
         }
     }

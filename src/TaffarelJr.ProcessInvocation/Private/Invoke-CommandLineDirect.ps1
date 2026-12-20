@@ -56,7 +56,6 @@ function Invoke-CommandLineDirect {
         [switch]$SeparateStderr
     )
 
-    $global:LASTEXITCODE = 0
     if ($null -eq $Resolved) {
         $reason = "'$Command' is not an executable on PATH, and not the path to one."
         return Get-NotStartedResult -Reason (Hide-UrlCredential -Text $reason)

@@ -10,9 +10,8 @@ function Format-CommandLine {
         other word - empty, spaced, or holding anything it would act on, such
         as ; $ # @ , { ( or the stop-parsing token - goes in single quotes. A
         quoted command needs the call operator, or it would read as a string.
-        Each word is hidden on its own, so an @ in one cannot hide another:
-        first its -Mask values, as Hide-MaskedValue hides them, then the
-        credential a URL carries.
+        Each word is hidden on its own, so an @ in one cannot hide another, as
+        Hide-CommandLineSecret hides it.
     .PARAMETER Command
         The command that was or will be run.
     .PARAMETER Arguments
@@ -36,8 +35,7 @@ function Format-CommandLine {
     )
 
     $words = foreach ($word in @($Command) + $Arguments) {
-        $masked = Hide-MaskedValue -Text $word -Mask $Mask
-        $shown = Hide-UrlCredential -Text $masked
+        $shown = Hide-CommandLineSecret -Text $word -Mask $Mask
         if ($shown -cmatch '^[\w./:\\=+%-][\w./:\\=+%@-]*\z' -and $shown -ne '--%') {
             $shown
         }
