@@ -13,7 +13,8 @@ function Get-CommandLineFailureMessage {
         Every piece is hidden before it is joined, as Hide-CommandLineSecret
         hides it. The activity, the command, each word of the command line and
         each line the command printed are hidden on their own, so an @ in one
-        cannot hide another.
+        cannot hide another. A -Mask value that holds a line break is hidden in
+        the printed lines a line of it at a time.
     .PARAMETER Activity
         What was being attempted, as a phrase that reads before "failed".
     .PARAMETER Command
@@ -67,7 +68,8 @@ function Get-CommandLineFailureMessage {
     $message = "$shownActivity failed: $call ($reason)"
 
     $lines = @(@($Result.Output) + @($Result.ErrorOutput))
-    $printed = @($lines | Hide-MaskedValue -Mask $Mask | Hide-UrlCredential)
+    $linePieces = @($Mask) + @(@($Mask) -split '\r\n|\r|\n')
+    $printed = @($lines | Hide-MaskedValue -Mask $linePieces | Hide-UrlCredential)
     $detail = ($printed -join "`n").Trim()
     if ($detail) {
         $message += "`n$detail"
