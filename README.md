@@ -1,4 +1,4 @@
-# Custom PowerShell Modules
+# <img src="assets/icon.svg" width="40" align="absmiddle" alt=""> Custom PowerShell Modules
 
 Reusable PowerShell, kept in modules so it is written once and can be tested,
 which leaves a script with only a few simple calls.
