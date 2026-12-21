@@ -51,10 +51,10 @@
     The repository holding the release tags. Defaults to the one holding this
     script.
 
-.PARAMETER SourceRoot
-    The folder holding the modules' source, put on PSModulePath so a module
-    that the documented one requires resolves. Defaults to src/ in the
-    repository.
+.PARAMETER DependencyRoot
+    A folder holding the modules the documented one requires, put on
+    PSModulePath so they resolve. Without it they are saved from the
+    PowerShell Gallery, each at its minimum version or later.
 
 .OUTPUTS
     A PSCustomObject with Module (the short name), Version, Pages (how many
@@ -81,7 +81,7 @@ param(
 
     [string]$RepositoryPath = (Join-Path -Path $PSScriptRoot -ChildPath '..'),
 
-    [string]$SourceRoot
+    [string]$DependencyRoot
 )
 
 Set-StrictMode -Version Latest
@@ -530,8 +530,7 @@ function Read-ModulePackage {
         [Parameter(Mandatory)]
         [string]$Module,
 
-        [Parameter(Mandatory)]
-        [string]$SourceRoot,
+        [string]$DependencyRoot,
 
         [Parameter(Mandatory)]
         [string]$Work
@@ -540,6 +539,11 @@ function Read-ModulePackage {
     $folder = Join-Path -Path $Work -ChildPath $Module
     Expand-Package -Package $Package -Destination $folder
     $manifestPath = Join-Path -Path $folder -ChildPath "$Module.psd1"
+    if (-not $DependencyRoot) {
+        $DependencyRoot = & (Join-Path -Path $PSScriptRoot -ChildPath 'Save-RequiredModule.ps1') `
+            -Manifest $manifestPath -Path (Join-Path -Path $Work -ChildPath 'dependencies')
+    }
+
     $changelog = [File]::ReadAllText((Join-Path -Path $folder -ChildPath 'CHANGELOG.md'))
     if ($changelog.IndexOf('## [', [StringComparison]::Ordinal) -lt 0) {
         throw "The changelog in the package of $Module holds no release."
@@ -547,7 +551,7 @@ function Read-ModulePackage {
 
     $readme = [File]::ReadAllText((Join-Path -Path $folder -ChildPath 'README.md'))
     Assert-ReadmeLink -Module $Module -Readme $readme
-    $help = Get-ModuleHelpData -Manifest $manifestPath -SourceRoot $SourceRoot -Work $Work
+    $help = Get-ModuleHelpData -Manifest $manifestPath -SourceRoot $DependencyRoot -Work $Work
     return [PSCustomObject]@{
         Manifest  = Import-PowerShellDataFile -LiteralPath $manifestPath
         Help      = @($help)
@@ -676,10 +680,6 @@ function Save-WikiChange {
 }
 
 $repository = [Path]::GetFullPath($RepositoryPath)
-if (-not $SourceRoot) {
-    $SourceRoot = Join-Path -Path $repository -ChildPath 'src'
-}
-
 $wiki = [Path]::GetFullPath($WikiPath)
 & git -C $wiki rev-parse --git-dir *> $null
 if ($LASTEXITCODE -ne 0) {
@@ -712,8 +712,8 @@ Assert-NewestRelease -Repository $repository -Name $name -Version $version
 $workName = 'wiki-' + [guid]::NewGuid().ToString('N')
 $work = Join-Path -Path ([Path]::GetTempPath()) -ChildPath $workName
 try {
-    $content = Read-ModulePackage -Package $packageFile -Module $module -SourceRoot $SourceRoot `
-        -Work $work
+    $content = Read-ModulePackage -Package $packageFile -Module $module `
+        -DependencyRoot $DependencyRoot -Work $work
     Assert-HelpComplete -Module $module -Help $content.Help
     $command = [string[]]@($content.Help | ForEach-Object Name)
     $pageNames = @($command) + @($name, "$name-Changelog")

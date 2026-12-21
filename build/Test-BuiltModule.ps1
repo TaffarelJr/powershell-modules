@@ -12,8 +12,8 @@
       - the folder holds the module file, the manifest, README.md and
         CHANGELOG.md, and nothing else except a Scripts folder;
       - the module file parses;
-      - the manifest passes Test-ModuleManifest, with the source root on
-        PSModulePath so required modules resolve;
+      - the manifest passes Test-ModuleManifest, with the folder of required
+        modules on PSModulePath so they resolve;
       - PSScriptAnalyzer finds nothing in the built file, with the default
         rules, retried when the analyzer itself crashes, which it does now
         and then;
@@ -26,9 +26,9 @@
     The built module folder, such as out/TaffarelJr.Tally.
 
 .PARAMETER SourceRoot
-    The folder holding the module folders, put on PSModulePath so a required
-    module in this repository resolves. Defaults to src/ beside this
-    script's own folder.
+    The folder holding the modules this one requires, put on PSModulePath so
+    they resolve: a release passes the folder it saved them to. Defaults to
+    src/ beside this script's own folder.
 
 .OUTPUTS
     A PSCustomObject with Module, Version and Export (the exported function
