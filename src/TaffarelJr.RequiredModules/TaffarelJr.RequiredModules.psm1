@@ -13,4 +13,5 @@ Export-ModuleMember -Function @(
     'Import-RequiredModule'
     'Install-RequiredModule'
     'Test-RequiredModule'
+    'Update-RequiredModule'
 )
