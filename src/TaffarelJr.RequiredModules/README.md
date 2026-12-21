@@ -3,7 +3,8 @@
 Declares the PowerShell Gallery modules a script needs
 in a small manifest of its own,
 then checks them, installs what is missing or too old without a prompt,
-and imports them, on a developer's machine and in CI alike.
+brings them up to date, and imports them,
+on a developer's machine and in CI alike.
 When an install does not work it fails clearly,
 instead of leaving someone to guess what is missing.
 
@@ -49,8 +50,16 @@ Assert-RequiredModule -Path ./RequiredModules.psd1
 Get-RequiredModule -Path ./RequiredModules.psd1 | Import-RequiredModule
 ```
 
-`Assert-RequiredModule` and `Install-RequiredModule`
-support `-WhatIf` and `-Confirm`;
+`Update-RequiredModule` brings the modules to the newest version
+the Gallery has, whether or not they already meet their minimum,
+and installs any that is missing:
+
+```powershell
+Get-RequiredModule -Path ./RequiredModules.psd1 | Update-RequiredModule
+```
+
+`Assert-RequiredModule`, `Install-RequiredModule`
+and `Update-RequiredModule` support `-WhatIf` and `-Confirm`;
 with `-WhatIf` they report what they would do and change nothing.
 
 `Get-RequiredModule` reads a manifest, one object per module, in name order,
@@ -98,8 +107,9 @@ Get-ChildItem -Recurse -Filter RequiredModules.psd1 | Assert-RequiredModule
   or a key other than `MinimumVersion` and `DocumentationUrl`.
   A manifest written for another tool, such as PSDepend,
   has other keys or plain strings and is refused the same way.
-  Modules given to `Test-RequiredModule`, `Install-RequiredModule`
-  and `Import-RequiredModule` as objects are checked by the same rules,
+  Modules given to `Test-RequiredModule`, `Install-RequiredModule`,
+  `Import-RequiredModule` and `Update-RequiredModule` as objects
+  are checked by the same rules,
   so a name that is a pattern is refused
   rather than matched against every module.
 - A `-Path` is read as data and never run,
@@ -150,8 +160,15 @@ Get-ChildItem -Recurse -Filter RequiredModules.psd1 | Assert-RequiredModule
 - `Install-RequiredModule` skips a module that is already satisfied,
   so running it again downloads nothing new;
   `Assert-RequiredModule` is the one that verifies and fails.
-- With `-Verbose`, an install shows the `Install-PSResource` command
-  before it runs.
+- `Update-RequiredModule` runs `Update-PSResource` for each module
+  that is installed, and installs one that is not.
+  Like an install, it asks nobody unless given `-Confirm`,
+  and it does not check the result.
+  The newest stable version is installed beside the older ones,
+  which stay, and it is not loaded into the session:
+  import it, or start a new session, to use it.
+- With `-Verbose`, an install or an update shows the `Install-PSResource`
+  or `Update-PSResource` command before it runs.
 
 Every function ships full comment-based help -
 run `Get-Help <FunctionName> -Full` for its parameters and examples.
@@ -167,7 +184,7 @@ and the script carries on unless it sets `$ErrorActionPreference = 'Stop'`.
 The module's own failures are of another kind.
 A manifest that is missing, is not a data file, or holds a mistaken entry,
 a module object that is not valid,
-an install that fails,
+an install or an update that fails,
 a requirement that is still not met,
 and a module that cannot be imported
 each throw an error that ends the caller's script,
@@ -176,16 +193,16 @@ unless a `try` and `catch` catches it.
 The error for a file that cannot be read names the file
 and never quotes its text, which may hold a secret.
 A manifest with a mistaken entry returns nothing,
-and `Install-RequiredModule` and `Import-RequiredModule`
-check every module they are given
-before they install or import the first.
+and `Install-RequiredModule`, `Import-RequiredModule`
+and `Update-RequiredModule` check every module they are given
+before they touch the first.
 
 A failing record in a pipeline stops the pipeline,
 and the records before it were processed;
 `Assert-RequiredModule` gathers its input first and acts on it at the end,
 so a failing record means nothing was done.
-When an install fails,
-the modules installed before it stay installed
+When an install or an update fails,
+the modules handled before it stay as they were left
 and the ones after it are not tried.
 
 ## Name collisions
