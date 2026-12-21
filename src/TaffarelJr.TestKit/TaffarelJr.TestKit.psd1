@@ -5,7 +5,7 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'A small test kit for PowerShell test files written as plain scripts rather than Pester blocks: assertions that are counted and printed, a pass and fail count that becomes the file''s exit code, a way to skip a file on purpose, and a fake for the programs the code under test runs.'
+    Description       = 'A small test kit for PowerShell test files written as plain scripts rather than Pester blocks: assertions that are counted and printed, a pass and fail count that becomes the file''s exit code, a way to skip a file on purpose, and a fake for the programs and PowerShell commands the code under test runs.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
