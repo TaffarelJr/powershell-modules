@@ -40,6 +40,12 @@ $run = Use-FakeCommand -Name gh -Answer $answer -ScriptBlock {
 Assert-Equal -Expected @('pr', 'list', '--state=open') `
     -Actual $run.Calls[0].Arguments -Message 'It asks gh for the open pull requests'
 
+$module = Get-Module TaffarelJr.Example
+$run = Use-FakeCommand -Name Show-Success -Module $module -Body { } `
+    -ScriptBlock { Invoke-Report }
+Assert-Equal -Expected 'Done' -Actual $run.Calls[0]['Message'] `
+    -Message 'It reports success through the command the module imported'
+
 exit (Complete-TestRun)
 ```
 
@@ -179,7 +185,35 @@ with both values written as compact JSON:
   As in `Get-WhatIfOutput`, the block runs with `$ErrorActionPreference`
   set to `Stop`, a variable it assigns is its own,
   and `-CaptureError` returns what it threw as `Error`.
-- `Use-FakeCommand` refuses to run unless a loaded `TaffarelJr.ProcessInvocation`
+- `Use-FakeCommand` fakes a PowerShell command when it is given `-Body`,
+  `-Module`, or both, and the command's name without a module.
+  The fake has the real command's own parameters,
+  so a misspelled parameter, a value outside a `ValidateSet`,
+  and a missing mandatory parameter fail as they would.
+  `Calls` holds one hashtable for each call, the parameters the caller bound,
+  by name, and a command that takes pipeline input is called for each record.
+  `-Body` runs for each call with those parameters splatted into it,
+  so a block that uses them declares them with `param()`,
+  and what it writes is the command's output.
+  Without `-Body`, or with `{ }`, the fake writes nothing.
+  It runs in the test's scope, so it can record into the test's own variables
+  with `$script:`.
+  The fake is an alias to a generated function,
+  so the real command is never touched,
+  and a command that a module imported from another can be faked.
+  With `-Module`, a module's `PSModuleInfo` or the name of a loaded module,
+  the fake is in that module's scope: only the module sees it,
+  and a private function of the module can be faked.
+  Without it, the fake is global, so every caller sees it,
+  and it is found before a module's own function of the same name.
+  A name that is a PowerShell command and is given neither `-Body` nor
+  `-Answer` is refused, so a fake that does nothing is never mistaken
+  for one that works.
+  The limits: a dynamic parameter is not part of the real command's metadata,
+  a call written `Module\Command` skips the fake,
+  and another runspace, as in `ForEach-Object -Parallel`,
+  calls the real command.
+- Faking a program refuses to run unless a loaded `TaffarelJr.ProcessInvocation`
   can fake a command, and says which version is needed,
   so an older one never lets the real program run.
   The kit still requires no module:
@@ -225,7 +259,8 @@ it is counted and printed, as above.
 A call that is refused, such as `Assert-That` given a number,
 `Assert-Equal` without `-Actual`, `Assert-Throws` with an empty `-MessageLike`,
 `Use-SplitLocation` with a folder that does not exist,
-`Use-FakeCommand` with an answer key it does not know,
+`Use-FakeCommand` with an answer key it does not know
+or a PowerShell command that does not exist,
 or `Skip-TestRun` after an assertion, throws.
 `-ErrorAction SilentlyContinue` and `Ignore` do not skip the throw,
 and it ends the script unless the caller catches it
