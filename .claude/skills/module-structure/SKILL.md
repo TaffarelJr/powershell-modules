@@ -29,6 +29,7 @@ README.md  LICENSE  PSScriptAnalyzerSettings.psd1       (analyzer rules for src)
 assets/icon.svg                     (the collection icon's source)
 assets/icon_128.png                 (rendered from it; every manifest links it)
 build/Build-Module.ps1              (the single-file build the package ships)
+build/New-TestStage.ps1             (builds one module beside a copy of its tests)
 src/<ModuleName>/
   <ModuleName>.psd1  <ModuleName>.psm1  README.md  CHANGELOG.md
   Public/Verb-Noun.ps1              (one exported function per file)
@@ -37,8 +38,10 @@ src/<ModuleName>/
   Scripts/                          (only if the module starts child pwsh -File)
 test/
   <ModuleName>/                     (mirrors src; see module-tests)
+  <ModuleName>/TestSettings.psd1    (optional: time limits, collections, exclusive files)
   build/Build-Module.Tests.ps1      (mirrors build/)
-  GitHubTestHelper.ps1  Invoke-Tests.ps1  PSScriptAnalyzerSettings.psd1
+  Invoke-Tests.ps1                  (runs one module's tests with TaffarelJr.TestRunner)
+  GitHubTestHelper.ps1  PSScriptAnalyzerSettings.psd1
   PreferenceTestHelper.ps1  PublicSurfaceTestHelper.ps1
   PublicSurfaceTestHelper.Tests.ps1
 .github/workflows/ci.yml  publish.yml   (affected-module CI; per-module publishing)

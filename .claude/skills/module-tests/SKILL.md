@@ -30,15 +30,26 @@ that passes against the old code proves nothing.
   public-surface test fails without one.
 - Every test file is CRLF without a BOM, opens with `#Requires -Version` for
   the version the manifests state, strict mode and
-  `$ErrorActionPreference = 'Stop'`, imports each module by the
-  path of its `.psd1` (never by name, dependencies first) and ends with
-  `exit (Complete-TestRun)`. Only the dependency-throw test imports a `.psm1`.
+  `$ErrorActionPreference = 'Stop'`, imports `TaffarelJr.TestKit` by name and
+  the module under test by a path relative to the file (up through
+  `test/<ModuleName>` to the root, then `src/<ModuleName>/<ModuleName>.psd1`,
+  built with `Join-Path $PSScriptRoot '..' ...`) and ends with
+  `exit (Complete-TestRun)`. Under `Invoke-Tests.ps1` that path reaches the
+  module built in the stage, and run alone it reaches the source. What the
+  module requires resolves by name to the installed copy. TestKit's own tests
+  import the branch's TestKit by path, since it is what they test. Only the
+  dependency-throw test imports a `.psm1`.
 - A platform file is `*.Windows.Tests.ps1`; after the TestKit import it starts
   with `if (-not $IsWindows) { exit (Skip-TestRun -Reason '...') }`.
 - A test that calls the real tool is `*.Live.Tests.ps1`; one that checks our
   parsing against the real tool is `*.Contract.Tests.ps1`.
 - Module-wide fixtures live in `<Name>TestHelper.ps1` (the module name without
   `TaffarelJr.` and dots).
+- `test/<ModuleName>/TestSettings.psd1` is optional. It gives the folder's or a
+  file's time limit, names files that must not run at the same time
+  (`Collections`) and files that run alone after the rest (`Exclusive`);
+  `Get-Help Invoke-TestRun` lists the settings. A file that needs a child
+  process or a timeout is the usual reason for an entry.
 
 ## What a function and a module need
 
@@ -119,9 +130,8 @@ comments is still one case: the divider goes before it, not inside.
 
 ## The harness
 
-The runner `test/Invoke-Tests.ps1` uses Pester only to collect coverage and
-write reports, and only when `-Coverage` is given; never write `Describe` or
-`It`. Use `TaffarelJr.TestKit`:
+The runner `test/Invoke-Tests.ps1` runs each file with `TaffarelJr.TestRunner`;
+never write Pester's `Describe` or `It`. Use `TaffarelJr.TestKit`:
 
 - `Assert-Equal -Expected -Actual -Message`: strict (case, `$null`, type, deep
   comparison of arrays, dictionaries and objects; the built-in number types
@@ -229,13 +239,14 @@ needs is not there (no tool, no login), and never on an error the module itself
 caused.
 
 `Invoke-Tests.ps1` leaves both suffixes out unless `-Integration` is given
-(it passes `-Exclude '*.Live', '*.Contract'` to `Invoke-TestRun`), so
+(it passes `-Exclude '*.Contract', '*.Live'` to `Invoke-TestRun`), so
 `-Module <Name>` stays fast and offline, and CI runs once with `-Integration`.
 A case that needs a child process, a timeout or a nested test run belongs in
 an aspect file of its own (`Verb-Noun.Process.Tests.ps1`,
 `Verb-Noun.Timeout.Tests.ps1`) rather than in the function's unit file, so
-the unit file stays fast; which aspects the default run skips is decided per
-suffix in `Invoke-Tests.ps1`, never inside the runner module.
+the unit file stays fast; `TestSettings.psd1` says whether such a file runs
+alone or has a longer limit. Which suffixes the default run skips is decided
+in `Invoke-Tests.ps1`, never inside the runner module.
 
 ## Traps that make a test pass for the wrong reason
 
@@ -252,41 +263,35 @@ suffix in `Invoke-Tests.ps1`, never inside the runner module.
 ## Running tests
 
 - Run only the module you changed, as
-  `pwsh -NoProfile -File test\Invoke-Tests.ps1 -Module Git` (no `TaffarelJr.`
-  prefix). Two modules: `-Module Git,Tally`, no space after the comma. One
-  file: `-Filter 'Get-GitLog*'`, or `pwsh -NoProfile -File <the .Tests.ps1>`.
-  Never the whole suite. Inside this repository a module is named by its
-  short name everywhere (`Gists`, `ProcessInvocation`): `-Module`, the CI
-  matrix, the Codecov flags; `TaffarelJr.` is the published name only.
-- CI does the same: `.github/workflows/ci.yml` reads every manifest's
-  `RequiredModules`, selects the modules a change touched plus everything that
-  requires them (a change to a shared test file, TestKit, `build/` or the
-  workflow selects all), and runs `Invoke-Tests.ps1 -Module <Name> -Coverage
-  -Integration` for each on ubuntu and `-Integration` without coverage on
-  Windows, with the dependencies' built single-file `.psm1` laid over their
-  `src` copies to cut the import floor. `CI complete` is the one required
-  check. The build script's tests live in `test/build/`, the one folder under
-  `test/` that mirrors something other than a module.
+  `pwsh -NoProfile -File test\Invoke-Tests.ps1 -Module Tally` (no `TaffarelJr.`
+  prefix). Several modules: the command once for each. One file:
+  `-Filter 'Get-Tally*'`, or `pwsh -NoProfile -File <the .Tests.ps1>`. Never the
+  whole suite. Inside this repository a module is named by its short name
+  everywhere (`ProcessInvocation`, `Tally`): `-Module` and the CI matrix;
+  `TaffarelJr.` is the published name only.
+- The script builds only the module under test, in a stage under the temporary
+  folder, and removes the stage afterwards. `TaffarelJr.TestKit`,
+  `TaffarelJr.TestRunner` and the module's `RequiredModules` are installed from
+  the Gallery, and the script stops with the `Install-PSResource` line when one
+  is missing. A change to one of them therefore reaches another module's tests
+  once it is released.
+- CI does the same: it selects the modules a change touched plus everything that
+  requires them (a change to a shared test file, TestKit, TestRunner or
+  `build/` selects all), and runs `Invoke-Tests.ps1 -Module <Name>
+  -Integration` for each. `CI complete` is the one required check. The build
+  script's tests live in `test/build/`, the one folder under `test/` that
+  mirrors something other than a module.
 - Changing `TaffarelJr.TestKit`, `ProcessInvocation`, `GitHub.Core` or another
   module that others list in `RequiredModules`: run its own tests, then each
   module that calls what you changed (search `src` and `test`), one at a time as
   background tasks.
 - Each file runs in its own `pwsh`, so a test that passes only because an
-  earlier file left a module loaded fails here. By default that is a plain
-  `pwsh -File`: no Pester, no reports, the file's exit code and tally line are
-  the verdict. `-Coverage` runs each file under Pester's coverage tracer
-  instead and writes the Cobertura and JUnit reports; it costs about ten
-  seconds a file, so it is for CI and for a run you will measure, not for the
-  edit-and-run loop. The runner exits with the number of failed files;
-  `-ThrottleLimit` sets how many run at once and defaults to the processor
-  count. The suite is run one module at a time; a run over every module is
-  for CI, where the shared disk, not the CPU, decides how many slots pay.
-- A filtered `-Coverage` run overwrites only the matching files' reports.
-  Reports of other files, and of files that no longer exist, stay: clear a
-  module's old reports before a run you will measure.
-- A run over every module measures each module by its own tests: a file's
-  coverage is scoped to the source folder named by the first segment of its
-  display name. Coverage of a dependency comes from the dependency's tests.
+  earlier file left a module loaded fails here. The runner reads a file's
+  verdict from the lines TestKit prints and the file's exit code, stops a file
+  that runs past its time limit with the processes it started, and exits with
+  the number of files that did not pass. `-ThrottleLimit` sets how many run at
+  once and defaults to the processor count. The suite is run one module at a
+  time.
 - Never set `TAFFARELJR_TEST_BROKEN_EXE`. Starting a broken `.exe` opens a
   blocking dialog, so the `*.NotExecutable.Tests.ps1` files skip without it. If
   a dialog ever appears during a run, stop the run and tell the owner.
@@ -296,7 +301,5 @@ suffix in `Invoke-Tests.ps1`, never inside the runner module.
 Coverage is a deliverable: every branch a function takes has a case reaching
 it. Say plainly what is left uncovered and why (a defensive guard the tool's
 output cannot trigger, code in another runspace the tracer cannot see) rather
-than writing a case to move the number. The reports come from a `-Coverage`
-run: one Cobertura file per test file, each measuring all of that module's
-source, so a module's figure is the union of the lines hit across the reports
-of one run, not any single report's figure.
+than writing a case to move the number. `Invoke-Tests.ps1` measures no
+coverage, so argue it from the branches the cases reach.
