@@ -36,6 +36,7 @@ on:
           - ProcessInvocation
           - Tally
           - TestKit
+          - TestRunner
       version:
         description: A version to release instead of the one the commits give, MAJOR.MINOR.PATCH.
         type: string
