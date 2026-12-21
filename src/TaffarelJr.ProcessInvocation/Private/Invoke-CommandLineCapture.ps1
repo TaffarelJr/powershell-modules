@@ -44,6 +44,10 @@ function Invoke-CommandLineCapture {
         It is the one place every call passes through, so it is where the
         command line is written to the verbose stream, before anything runs.
         What it returns is not masked: each caller decides what to show.
+
+        A command a test has faked is answered here, before any command is
+        looked for, whichever route the call would have taken
+        (Get-FakeCommandLineResult).
     .PARAMETER Command
         The command to run. Through the call operator a PowerShell function or
         alias of the same name runs ahead of an executable, as it would typed at
@@ -116,6 +120,30 @@ function Invoke-CommandLineCapture {
         }
 
         $location = $directory.Path
+    }
+
+    $fake = @{
+        Command        = $Command
+        Arguments      = $Arguments
+        SeparateStderr = $SeparateStderr
+    }
+    if ($location) {
+        $fake.WorkingDirectory = $location
+    }
+
+    foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds') {
+        if ($PSBoundParameters.ContainsKey($name)) {
+            $fake[$name] = $PSBoundParameters[$name]
+        }
+    }
+
+    $faked = Get-FakeCommandLineResult @fake
+    if ($null -ne $faked) {
+        if ($faked.Started) {
+            $global:LASTEXITCODE = $faked.ExitCode
+        }
+
+        return $faked
     }
 
     if ($location) {

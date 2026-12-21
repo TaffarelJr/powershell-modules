@@ -7,6 +7,8 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
     . $file.FullName
 }
 
+$null = Get-FakeCommandTable
+
 Export-ModuleMember -Function @(
     'Hide-MaskedValue'
     'Hide-UrlCredential'
