@@ -26,8 +26,8 @@ them under `test/<ModuleName>/`, and each module's README says what it does.
   `pwsh -NoProfile -File test/Invoke-Tests.ps1 -Module <Name>` (the unit
   tests, each file in a process of its own through `TaffarelJr.TestRunner`);
   add `-Integration` for the real-tool files. The test kit, the runner and
-  the module's `RequiredModules` are installed from the Gallery, and the
-  script prints the `Install-PSResource` line when one is missing. CI runs the
+  the module's `RequiredModules` come from the Gallery, and the script
+  installs any that is missing or older than the manifest asks. CI runs the
   same per affected module; a child `pwsh` in a test is only for a claim about
   the process exit status.
 - The published package is one `.psm1` built by `build/Build-Module.ps1`, so
