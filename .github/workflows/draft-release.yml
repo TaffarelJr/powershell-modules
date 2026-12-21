@@ -34,6 +34,7 @@ on:
           - ConsoleOutput
           - FileText
           - ProcessInvocation
+          - RequiredModules
           - Tally
           - TestKit
           - TestRunner
