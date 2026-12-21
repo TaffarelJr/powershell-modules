@@ -1,12 +1,12 @@
 ---
 name: public-function-contract
 description: >-
-  The required shape of an exported function in this repo: error boundary,
+  The required shape of an exported function in this repo: how it fails,
   -WhatIf, help, output types, parameters, with a skeleton to copy. Use when
   writing, changing or reviewing an exported function, or adding a parameter.
 when_to_use: >-
   Trigger phrases: add a function, new command, add a parameter, ShouldProcess,
-  comment-based help, OutputType, ThrowTerminatingError.
+  comment-based help, OutputType, throw, -ErrorAction.
 ---
 
 # The public function contract
@@ -47,28 +47,22 @@ function Remove-Thing {
     )
 
     process {
-        try {
-            $ErrorActionPreference = 'Stop'
+        $ErrorActionPreference = 'Stop'
 
-            if (-not $PSBoundParameters.ContainsKey('WhatIf')) {
-                $WhatIfPreference = $PSCmdlet.GetVariableValue('WhatIfPreference')
-            }
-
-            if (-not $PSBoundParameters.ContainsKey('Confirm')) {
-                $ConfirmPreference = $PSCmdlet.GetVariableValue('ConfirmPreference')
-            }
-
-            $resolved = ConvertTo-ThingName -Name $Name
-            if (-not $PSCmdlet.ShouldProcess($resolved, 'Remove thing')) {
-                return
-            }
-
-            Invoke-ThingCommand -Activity "Removing $resolved" -Argument @('remove', '--', $resolved)
+        if (-not $PSBoundParameters.ContainsKey('WhatIf')) {
+            $WhatIfPreference = $PSCmdlet.GetVariableValue('WhatIfPreference')
         }
-        catch {
-            $PSCmdlet.ThrowTerminatingError(
-                (ConvertTo-CommandError -ErrorRecord $_ -Command $MyInvocation.MyCommand.Name))
+
+        if (-not $PSBoundParameters.ContainsKey('Confirm')) {
+            $ConfirmPreference = $PSCmdlet.GetVariableValue('ConfirmPreference')
         }
+
+        $resolved = ConvertTo-ThingName -Name $Name
+        if (-not $PSCmdlet.ShouldProcess($resolved, 'Remove thing')) {
+            return
+        }
+
+        Invoke-ThingCommand -Activity "Removing $resolved" -Argument @('remove', '--', $resolved)
     }
 }
 ```
@@ -82,29 +76,25 @@ and throws for a blank value and for a leading `-`, because `Mandatory` on an
   `[OutputType([PSCustomObject])]` (or a type name) with `.OUTPUTS` naming it.
   A function that changes something and returns an object keeps the guard
   (`return` when skipped) and declares the type too.
-- A function with no named block wraps its whole body after `param` in the same
-  `try`. With `begin`, `process` and `end`, each block is its own `try`, and
-  the pin goes only in the first.
+- A function with no named block starts its body with the pin, right after
+  `param`. With `begin`, `process` and `end`, the pin goes in the first block
+  only, and the later ones see it.
 
 ## Failure
 
-- Each of `begin`, `process` and `end` is exactly one `try`, and its `catch` is
-  the call shown, with the converter inside the argument.
-- Inside, statements and private helpers use a plain `throw` with a specific
-  message. A private function never calls `ThrowTerminatingError`: that ends
-  only its own call, and a caller without a handler carries on. A plain `throw`
-  is skipped when a caller passes `-ErrorAction SilentlyContinue` or `Ignore`,
-  which is why the boundary exists.
-- `ConvertTo-CommandError` is a private function in every module, and the same
-  text in all of them: copy
-  `src/TaffarelJr.TestKit/Private/ConvertTo-CommandError.ps1` byte for
-  byte. The test fails a module whose copy differs.
-- The first statement of the first block's `try` is
+- Statements and private helpers fail with a plain `throw` and a specific
+  message, and PowerShell's own error record reaches the caller. A function
+  does not wrap its body in a `try` that rethrows with `ThrowTerminatingError`:
+  the pin below is what makes a failure end the call.
+- The first statement of the function, or of its first block, is
   `$ErrorActionPreference = 'Stop'`. A caller's `-ErrorAction` becomes the
-  preference inside the function, so a cmdlet that fails without throwing
-  (`Remove-Item` on a missing file) is otherwise ignored and the function
-  reports a success that never happened. The pin reaches the module's own
-  helpers and the later blocks; another module's functions pin their own.
+  preference inside the function, so under `SilentlyContinue` or `Ignore` a
+  plain `throw` would be skipped and the function would carry on to the change,
+  and a cmdlet that fails without throwing (`Remove-Item` on a missing file)
+  would be ignored and the function would report a success that never
+  happened. With the pin a failure ends the caller's script whatever
+  `-ErrorAction` says. The pin reaches the module's own helpers and the later
+  blocks; another module's functions pin their own.
 - A failing record in a pipeline stops the pipeline. A command that gathers its
   input first and acts in `end` does nothing when one record fails. The
   README's `## Errors` section says which commands do which.
