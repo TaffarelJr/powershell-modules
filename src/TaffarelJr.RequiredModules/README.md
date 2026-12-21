@@ -2,8 +2,8 @@
 
 Declares the PowerShell Gallery modules a script needs
 in a small manifest of its own,
-then checks them and installs what is missing or too old without a prompt,
-on a developer's machine and in CI alike.
+then checks them, installs what is missing or too old without a prompt,
+and imports them, on a developer's machine and in CI alike.
 When an install does not work it fails clearly,
 instead of leaving someone to guess what is missing.
 
@@ -36,7 +36,8 @@ an empty `@{}` means any version will do.
 ```
 
 `Assert-RequiredModule` installs every module that is missing or too old,
-then checks that each one is now found at its minimum version:
+then checks that each one is now found at its minimum version;
+it does not import them. `Import-RequiredModule` does that:
 
 ```powershell
 Import-Module TaffarelJr.RequiredModules
@@ -44,10 +45,13 @@ Import-Module TaffarelJr.RequiredModules
 Assert-RequiredModule -Path ./RequiredModules.psd1
 
 # Installing TaffarelJr.Tally 0.2.0 or later ... done
+
+Get-RequiredModule -Path ./RequiredModules.psd1 | Import-RequiredModule
 ```
 
-Every function that changes something supports `-WhatIf` and `-Confirm`;
-with `-WhatIf` it reports what it would do and changes nothing.
+`Assert-RequiredModule` and `Install-RequiredModule`
+support `-WhatIf` and `-Confirm`;
+with `-WhatIf` they report what they would do and change nothing.
 
 `Get-RequiredModule` reads a manifest, one object per module, in name order,
 and `Test-RequiredModule` answers, for each, whether it is installed.
@@ -94,8 +98,8 @@ Get-ChildItem -Recurse -Filter RequiredModules.psd1 | Assert-RequiredModule
   or a key other than `MinimumVersion` and `DocumentationUrl`.
   A manifest written for another tool, such as PSDepend,
   has other keys or plain strings and is refused the same way.
-  Modules given to `Test-RequiredModule` and `Install-RequiredModule`
-  as objects are checked by the same rules,
+  Modules given to `Test-RequiredModule`, `Install-RequiredModule`
+  and `Import-RequiredModule` as objects are checked by the same rules,
   so a name that is a pattern is refused
   rather than matched against every module.
 - A `-Path` is read as data and never run,
@@ -114,6 +118,12 @@ Get-ChildItem -Recurse -Filter RequiredModules.psd1 | Assert-RequiredModule
   even one imported by its path rather than found on `PSModulePath`.
   That holds in this session only:
   a new process finds only what is on `PSModulePath`.
+- `Import-RequiredModule` leaves a module loaded at a good enough version
+  as it is, with the state it holds, rather than reloading it.
+  When only an older version is loaded,
+  the newer one is imported as well and its commands are the ones that run.
+  Modules are imported into the global session,
+  so they stay loaded for the caller.
 - A module already loaded at a good enough version is found
   without scanning `PSModulePath`,
   which takes seconds on a machine with many modules.
@@ -158,15 +168,17 @@ The module's own failures are of another kind.
 A manifest that is missing, is not a data file, or holds a mistaken entry,
 a module object that is not valid,
 an install that fails,
-and a requirement that is still not met
+a requirement that is still not met,
+and a module that cannot be imported
 each throw an error that ends the caller's script,
 whatever `-ErrorAction` says,
 unless a `try` and `catch` catches it.
 The error for a file that cannot be read names the file
 and never quotes its text, which may hold a secret.
 A manifest with a mistaken entry returns nothing,
-and `Install-RequiredModule` checks every module it is given
-before it installs the first.
+and `Install-RequiredModule` and `Import-RequiredModule`
+check every module they are given
+before they install or import the first.
 
 A failing record in a pipeline stops the pipeline,
 and the records before it were processed;
