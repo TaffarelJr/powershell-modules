@@ -11,9 +11,9 @@
     and the stage is removed afterwards. The repository is not written to.
 
     TaffarelJr.TestKit, TaffarelJr.TestRunner and the modules the module
-    requires are not built here: they are installed from the PowerShell
-    Gallery. When one is missing the script stops and prints the
-    Install-PSResource command that installs it.
+    requires are not built here: they come from the PowerShell Gallery. The
+    script installs each one that is missing, or older than the module asks
+    for, for the current user, and stops when an install fails.
 
     Files named *.Live.Tests.ps1 and *.Contract.Tests.ps1 call the real tool,
     so they run only with -Integration. A TestSettings.psd1 in the module's
@@ -95,19 +95,51 @@ if ($manifest.ContainsKey('RequiredModules')) {
     }
 }
 
-$missing = [SortedSet[string]]::new([StringComparer]::Ordinal)
-foreach ($item in $needed) {
-    $found = Get-Module -ListAvailable -Name $item.Name
-    $installed = $found | Where-Object { $_.Version -ge $item.Version }
-    if (-not $installed) {
-        $null = $missing.Add($item.Name)
+function Get-AbsentModule {
+    <#
+    .SYNOPSIS
+        Returns the needed modules that have no installed version at the
+        minimum, by name.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [object[]]$Needed
+    )
+
+    $absent = [List[object]]::new()
+    foreach ($item in $Needed) {
+        $found = Get-Module -ListAvailable -Name $item.Name
+        $installed = $found | Where-Object { $_.Version -ge $item.Version }
+        if (-not $installed) {
+            $absent.Add($item)
+        }
+    }
+
+    return $absent | Sort-Object -Property Name
+}
+
+foreach ($item in @(Get-AbsentModule -Needed $needed)) {
+    $message = "Installing $($item.Name) from the PowerShell Gallery ..."
+    Write-Information -MessageData $message -InformationAction Continue
+    $install = @{
+        Name            = $item.Name
+        Version         = "[$($item.Version), ]"
+        Repository      = 'PSGallery'
+        TrustRepository = $true
+        ErrorAction     = 'Stop'
+    }
+    try {
+        Install-PSResource @install
+    }
+    catch {
+        throw "Could not install $($item.Name): $($_.Exception.Message)"
     }
 }
 
-if ($missing.Count -gt 0) {
-    $install = "Install-PSResource -Name $($missing -join ', ')"
-    $reason = 'Install what the tests need from the PowerShell Gallery first:'
-    throw $reason + [Environment]::NewLine + $install
+$remaining = @(Get-AbsentModule -Needed $needed)
+if ($remaining.Count -gt 0) {
+    throw "Still missing after installing: $($remaining.Name -join ', ')"
 }
 
 $unique = [guid]::NewGuid().ToString('N')
