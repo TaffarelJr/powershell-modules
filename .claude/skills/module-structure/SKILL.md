@@ -34,7 +34,6 @@ src/<ModuleName>/
   <ModuleName>.psd1  <ModuleName>.psm1  README.md  CHANGELOG.md
   Public/Verb-Noun.ps1              (one exported function per file)
   Private/Verb-Noun.ps1             (one helper per file)
-  Private/ConvertTo-CommandError.ps1   (every module; the same text)
   Scripts/                          (only if the module starts child pwsh -File)
 test/
   <ModuleName>/                     (mirrors src; see module-tests)
@@ -139,11 +138,14 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
   `## Name collisions`; the link footnote. The public-surface test checks the
   `Errors` and `Name collisions` sections.
 - `## Errors`: copy the section from `src/TaffarelJr.Tally/README.md` and keep
-  only the variants that are true for the module (probe each claim). The ones
-  that exist: the pipeline variant (a failing record stops the pipeline; name
-  any function that gathers its input first, and the piped value that fails to
-  bind, which is PowerShell's own error), the non-throwing variant (a command
-  that returns `Ok = $false` or throws once after going past failing items), and
+  only the paragraphs that are true for the module (probe each claim). Every
+  module has two: a parameter that fails to bind is PowerShell's own error,
+  which ends the call without ending the script, and the module's own failures
+  end the caller's script whatever `-ErrorAction` says, because each function
+  pins `$ErrorActionPreference` (`public-function-contract`). The variants:
+  the pipeline variant (a failing record stops the pipeline; name any function
+  that gathers its input first), the non-throwing variant (a command that
+  returns `Ok = $false` or throws once after going past failing items), and
   the secrets variant (the default error view quotes the calling line, so give
   a secret by variable).
 - Every public function's every parameter has a `.PARAMETER`, however obvious:
@@ -175,9 +177,7 @@ of many modules). What a module needs before its first publish is in
 ## Adding a module
 
 1. Search for an existing component (above); decide and record.
-2. Copy the `.psm1` and manifest shapes, write the README and CHANGELOG, and
-   copy `src/TaffarelJr.TestKit/Private/ConvertTo-CommandError.ps1` byte for
-   byte.
+2. Copy the `.psm1` and manifest shapes, and write the README and CHANGELOG.
 3. Write each function from the skeleton in `public-function-contract`, with
    its tests and the module-wide test files from `module-tests`.
 4. Add `PublicSurface.Tests.ps1` and make it pass, and add the root README row.

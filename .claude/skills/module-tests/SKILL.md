@@ -8,7 +8,7 @@ description: >-
   fixing a bug or reviewing coverage.
 when_to_use: >-
   Trigger phrases: write a test, add tests, test coverage, red first, fake gh,
-  ErrorBoundary, flaky test, why does this test pass, integration test, live
+  error paths, flaky test, why does this test pass, integration test, live
   test.
 ---
 
@@ -65,25 +65,21 @@ some of these):
 
 - `PublicSurface.Tests.ps1`: copy `test/TaffarelJr.Tally/PublicSurface.Tests.ps1`
   and change the module name.
-- `ErrorBoundary.Tests.ps1` (models: `test/TaffarelJr.Tally/ErrorBoundary.Tests.ps1`
-  for the preference matrix, `test/TaffarelJr.Git/ErrorBoundary.Tests.ps1` for
-  the block kinds): one case per block kind the module has (`begin`,
-  `process`, `end`, no named block), each under `SilentlyContinue`, `Ignore`,
-  `Stop` and `Continue`; the
-  error's ID, category and target pinned; no change made after the failure; a
-  failing record stops the pipeline; and the case that matters most, the call
-  made outside every handler (a fresh runspace, as `Invoke-CallerScript` in
-  `GitHubCoreTestHelper.ps1` does, or a child `pwsh`), because inside any `try`
-  the difference between a plain `throw` and the boundary disappears.
+- `ErrorPreference.Tests.ps1`: for each public function that can fail, a call
+  that fails under `SilentlyContinue`, `Ignore`, `Stop` and `Continue` ends the
+  caller's script with the function's own message; no change is made after the
+  failure; and a failing record stops the pipeline. Make the call outside every
+  handler (a fresh runspace, or a child `pwsh`), because inside any `try` a
+  failure that ends the script and one that only ends the statement look the
+  same.
 - `DependencyScope.Tests.ps1` (model: `test/TaffarelJr.Git/DependencyScope.Tests.ps1`)
   if the manifest has `RequiredModules`: global stand-ins for the commands the
   module really calls, defined after the imports and never called; again after
   `Import-Module -Force` of the module and of the dependency; and the throw when
   a dependency is not loaded. That throw is reached only by importing the
   `.psm1`: PowerShell's own `RequiredModules` check fires first on the manifest.
-- `Private/ConvertTo-CommandError.Tests.ps1`, and `OutputType.Tests.ps1`, which
-  compares each `[OutputType()]` with what a real call returns (through the
-  fake for a module that wraps a tool).
+- `OutputType.Tests.ps1`, which compares each `[OutputType()]` with what a real
+  call returns (through the fake for a module that wraps a tool).
 - `CredentialHiding.Tests.ps1` where the module takes a secret or a URL, or
   echoes caller text that could hold one, and `ValueMasking.Tests.ps1` where
   `-Mask` is used (`module-secrets`).
