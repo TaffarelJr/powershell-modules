@@ -33,6 +33,13 @@ Assert-Throws -ScriptBlock { Get-Thing -Name '' } `
 $lines = @(Get-HostOutput { Show-Thing })
 Assert-Equal -Expected @('Thing') -Actual $lines -Message 'It prints the thing'
 
+$answer = @{ Output = '[{"number":7}]'; ExitCode = 0 }
+$run = Use-FakeCommand -Name gh -Answer $answer -ScriptBlock {
+    Get-PullRequest -State open
+}
+Assert-Equal -Expected @('pr', 'list', '--state=open') `
+    -Actual $run.Calls[0].Arguments -Message 'It asks gh for the open pull requests'
+
 exit (Complete-TestRun)
 ```
 
@@ -154,6 +161,32 @@ with both values written as compact JSON:
   while PowerShell's own commands find the right one.
   The block runs in the caller's scope, so a variable it assigns is the caller's.
   The process folder must be a folder on disk.
+- `Use-FakeCommand` runs a block with a program faked, such as `gh` or `git`,
+  and returns an object with `Calls`, one record for each time the code
+  ran the program, `Output`, what the block wrote, and `Error`.
+  The code under test reaches the fake instead of the program
+  when it runs the program through `TaffarelJr.ProcessInvocation`,
+  by either of its routes, and whether or not the program is installed.
+  A program run another way, with `&` or `Start-Process`, is not caught.
+  `-Answer` gives one dictionary for each call, in order, the last repeating:
+  `Output`, `ErrorOutput`, `ExitCode`, `Started`, and `TimedOut`, all optional.
+  A call with no answer succeeds and prints nothing.
+  A record has `Command`, `Arguments`, `StdIn`, `WorkingDirectory`,
+  `Environment`, and `TimeoutSeconds`, each `$null` when the call did not give it,
+  so a test of code that passes a secret in `Environment` uses a fake one.
+  The program is named by its file name without the extension and without regard
+  to case, and the fake is gone when the block ends, also when it throws.
+  As in `Get-WhatIfOutput`, the block runs with `$ErrorActionPreference`
+  set to `Stop`, a variable it assigns is its own,
+  and `-CaptureError` returns what it threw as `Error`.
+- `Use-FakeCommand` refuses to run unless a loaded `TaffarelJr.ProcessInvocation`
+  can fake a command, and says which version is needed,
+  so an older one never lets the real program run.
+  The kit still requires no module:
+  what it shares with `TaffarelJr.ProcessInvocation` is a table in the process
+  that module's README describes.
+  A fake shows what the code sent, not whether the program accepts it,
+  so a test that runs the real program is still what shows that.
 - A failed case is counted and printed, not thrown,
   so the cases after it still run.
 - The exit code stops at 255
@@ -192,6 +225,7 @@ it is counted and printed, as above.
 A call that is refused, such as `Assert-That` given a number,
 `Assert-Equal` without `-Actual`, `Assert-Throws` with an empty `-MessageLike`,
 `Use-SplitLocation` with a folder that does not exist,
+`Use-FakeCommand` with an answer key it does not know,
 or `Skip-TestRun` after an assertion, throws.
 `-ErrorAction SilentlyContinue` and `Ignore` do not skip the throw,
 and it ends the script unless the caller catches it
