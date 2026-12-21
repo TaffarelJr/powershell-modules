@@ -8,6 +8,8 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
 }
 
 Export-ModuleMember -Function @(
+    'Assert-RequiredModule'
     'Get-RequiredModule'
+    'Install-RequiredModule'
     'Test-RequiredModule'
 )

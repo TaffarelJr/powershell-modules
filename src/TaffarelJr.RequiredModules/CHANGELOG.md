@@ -13,6 +13,11 @@ The format follows [Keep a Changelog][changelog], and the module follows
   checks every entry, and returns one object per module in name order, and
   `Test-RequiredModule` reports whether each module is installed at its minimum
   version or later, counting a module already loaded in the session.
+  `Assert-RequiredModule` installs every module that is missing or too old, from
+  the PowerShell Gallery for the current user and without a prompt, checks that
+  each is then found, and fails with the reason, the command to run by hand and
+  the documentation link when it is not. `Install-RequiredModule` installs and
+  returns without checking.
 
 <!-- Public URIs (alphabetical) -->
 
