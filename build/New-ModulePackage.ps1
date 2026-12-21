@@ -12,13 +12,15 @@
       1. Get-NextVersion works out the version, or checks the one asked for.
          Nothing to release is an error that says how to release anyway.
       2. Build-Module builds the single-file module into the output folder.
-      3. New-ReleaseText writes the release notes and the CHANGELOG.md, and
+      3. Save-RequiredModule saves the modules it requires from the
+         PowerShell Gallery, each at its minimum version or later.
+      4. New-ReleaseText writes the release notes and the CHANGELOG.md, and
          the CHANGELOG.md goes into the built folder.
-      4. Set-ManifestRelease writes the version and the release page link
+      5. Set-ManifestRelease writes the version and the release page link
          into the built manifest.
-      5. Test-BuiltModule checks the folder.
-      6. Compress-PSResource packs the folder into the .nupkg, with the source
-         root on PSModulePath so RequiredModules resolve.
+      6. Test-BuiltModule checks the folder, with the saved modules on
+         PSModulePath.
+      7. Compress-PSResource packs the folder into the .nupkg, the same way.
 
     The repository is never written to: the version and the changelog exist
     only in the output folder and in the package.
@@ -40,6 +42,10 @@
 
 .PARAMETER RepositoryPath
     The repository to build from. Defaults to the one holding this script.
+
+.PARAMETER DependencyRoot
+    A folder holding the modules this one requires, used instead of saving
+    them from the Gallery.
 
 .PARAMETER Cliff
     The git-cliff executable. Defaults to the one on the path.
@@ -70,6 +76,8 @@ param(
     [string]$Version,
 
     [string]$RepositoryPath = (Join-Path -Path $PSScriptRoot -ChildPath '..'),
+
+    [string]$DependencyRoot,
 
     [string]$Cliff = 'git-cliff'
 )
@@ -106,15 +114,20 @@ if (-not $plan.Next) {
 $work = [Path]::GetFullPath($OutputPath)
 $built = & (Join-Path $here 'Build-Module.ps1') -Name $Module -SourceRoot $sourceRoot `
     -OutputPath (Join-Path $work 'built') -PassThru
+$manifest = Join-Path $built.Path "$Module.psd1"
+if (-not $DependencyRoot) {
+    $DependencyRoot = & (Join-Path $here 'Save-RequiredModule.ps1') -Manifest $manifest `
+        -Path (Join-Path $work 'dependencies')
+}
+
 $text = & (Join-Path $here 'New-ReleaseText.ps1') -Module $Module -Version $plan.Next `
     -OutputPath (Join-Path $work 'text') -RepositoryPath $repositoryRoot -Cliff $Cliff
 Copy-Item -LiteralPath $text.ChangelogPath -Destination (Join-Path $built.Path 'CHANGELOG.md')
 
 $page = "https://github.com/$Repository/releases/tag/$($plan.Tag)"
-$manifest = Join-Path $built.Path "$Module.psd1"
 & (Join-Path $here 'Set-ManifestRelease.ps1') -Path $manifest -Version $plan.Next `
     -ReleaseNotesUrl $page
-$null = & (Join-Path $here 'Test-BuiltModule.ps1') -Path $built.Path -SourceRoot $sourceRoot
+$null = & (Join-Path $here 'Test-BuiltModule.ps1') -Path $built.Path -SourceRoot $DependencyRoot
 
 Import-Module Microsoft.PowerShell.PSResourceGet
 $packages = Join-Path $work 'package'
@@ -122,7 +135,7 @@ $null = New-Item -ItemType Directory -Path $packages -Force
 $pathBefore = $env:PSModulePath
 try {
     # Compress-PSResource runs Test-ModuleManifest, which needs RequiredModules to resolve
-    $env:PSModulePath = $sourceRoot + [Path]::PathSeparator + $pathBefore
+    $env:PSModulePath = $DependencyRoot + [Path]::PathSeparator + $pathBefore
     $package = Compress-PSResource -Path $built.Path -DestinationPath $packages -PassThru
 }
 finally {

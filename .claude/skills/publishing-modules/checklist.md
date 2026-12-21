@@ -46,8 +46,9 @@ for every version. `SKILL.md` says why each item matters.
 
 ## Checks
 
-- [ ] `Test-ModuleManifest -ErrorAction Stop` passes, with `src` on
-      `PSModulePath` for a module that has `RequiredModules`.
+- [ ] `Test-ModuleManifest -ErrorAction Stop` passes, with the required
+      modules on `PSModulePath` for a module that has `RequiredModules`
+      (`build/Save-RequiredModule.ps1` saves them from the Gallery).
 - [ ] The analyzer is clean with the repo's settings.
 - [ ] `Invoke-Tests.ps1 -Module <Name> -Integration -Coverage` passes:
       integration tests included, reports written.
