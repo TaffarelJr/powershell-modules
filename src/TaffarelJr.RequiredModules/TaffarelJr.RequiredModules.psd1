@@ -5,7 +5,7 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'Declares the PowerShell Gallery modules a script needs in a small manifest of its own, then checks them, installs what is missing or too old without a prompt, and imports them, on a developer''s machine and in CI alike.'
+    Description       = 'Declares the PowerShell Gallery modules a script needs in a small manifest of its own, then checks them, installs what is missing or too old without a prompt, updates them to the newest version, and imports them, on a developer''s machine and in CI alike.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
@@ -16,6 +16,7 @@
         'Import-RequiredModule'
         'Install-RequiredModule'
         'Test-RequiredModule'
+        'Update-RequiredModule'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()
@@ -23,7 +24,7 @@
 
     PrivateData       = @{
         PSData = @{
-            Tags         = @('Bootstrap', 'Dependencies', 'Gallery', 'Import', 'Install', 'Manifest', 'Modules', 'PSEdition_Core')
+            Tags         = @('Bootstrap', 'Dependencies', 'Gallery', 'Import', 'Install', 'Manifest', 'Modules', 'PSEdition_Core', 'Update')
             ProjectUri   = 'https://github.com/TaffarelJr/powershell-modules'
             LicenseUri   = 'https://github.com/TaffarelJr/powershell-modules/blob/main/LICENSE'
             ReleaseNotes = 'https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.RequiredModules/CHANGELOG.md'

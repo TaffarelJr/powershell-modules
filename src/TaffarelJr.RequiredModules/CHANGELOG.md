@@ -19,6 +19,9 @@ The format follows [Keep a Changelog][changelog], and the module follows
   the documentation link when it is not. `Install-RequiredModule` installs and
   returns without checking. `Import-RequiredModule` imports the modules into the
   global session, leaving one already loaded at a good enough version as it is.
+  `Update-RequiredModule` brings the modules to the newest stable version the
+  Gallery has, whether or not they meet their minimum, and installs any that is
+  missing.
 
 <!-- Public URIs (alphabetical) -->
 
