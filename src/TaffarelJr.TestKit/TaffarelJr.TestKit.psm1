@@ -16,5 +16,6 @@ Export-ModuleMember -Function @(
     'Get-WarningOutput'
     'Get-WhatIfOutput'
     'Skip-TestRun'
+    'Use-FakeCommand'
     'Use-SplitLocation'
 )

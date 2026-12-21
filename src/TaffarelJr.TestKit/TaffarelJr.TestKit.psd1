@@ -5,7 +5,7 @@
     Author            = 'RJ Hollberg'
     CompanyName       = 'RJ Hollberg'
     Copyright         = '(c) 2026 RJ Hollberg.'
-    Description       = 'A small test kit for PowerShell test files written as plain scripts rather than Pester blocks: assertions that are counted and printed, a pass and fail count that becomes the file''s exit code, and a way to skip a file on purpose.'
+    Description       = 'A small test kit for PowerShell test files written as plain scripts rather than Pester blocks: assertions that are counted and printed, a pass and fail count that becomes the file''s exit code, a way to skip a file on purpose, and a fake for the programs the code under test runs.'
     PowerShellVersion = '7.6'
 
     CompatiblePSEditions = @('Core')
@@ -19,6 +19,7 @@
         'Get-WarningOutput'
         'Get-WhatIfOutput'
         'Skip-TestRun'
+        'Use-FakeCommand'
         'Use-SplitLocation'
     )
     CmdletsToExport   = @()
@@ -27,7 +28,10 @@
 
     PrivateData       = @{
         PSData = @{
-            Tags         = @('Assert', 'Assertion', 'ExitCode', 'PSEdition_Core', 'Test', 'Testing', 'TestKit')
+            Tags         = @(
+                'Assert', 'Assertion', 'ExitCode', 'Fake', 'Mock', 'PSEdition_Core',
+                'Stub', 'Test', 'Testing', 'TestKit'
+            )
             ProjectUri   = 'https://github.com/TaffarelJr/powershell-modules'
             LicenseUri   = 'https://github.com/TaffarelJr/powershell-modules/blob/main/LICENSE'
             ReleaseNotes = 'https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.TestKit/CHANGELOG.md'
