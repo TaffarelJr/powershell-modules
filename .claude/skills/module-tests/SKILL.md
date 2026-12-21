@@ -271,10 +271,10 @@ in `Invoke-Tests.ps1`, never inside the runner module.
   `TaffarelJr.` is the published name only.
 - The script builds only the module under test, in a stage under the temporary
   folder, and removes the stage afterwards. `TaffarelJr.TestKit`,
-  `TaffarelJr.TestRunner` and the module's `RequiredModules` are installed from
-  the Gallery, and the script stops with the `Install-PSResource` line when one
-  is missing. A change to one of them therefore reaches another module's tests
-  once it is released.
+  `TaffarelJr.TestRunner` and the module's `RequiredModules` come from the
+  Gallery: the script installs each that is missing or older than the manifest
+  asks, for the current user, and stops when an install fails. A change to one
+  of them therefore reaches another module's tests once it is released.
 - CI does the same: it selects the modules a change touched plus everything that
   requires them (a change to a shared test file, TestKit, TestRunner or
   `build/` selects all), and runs `Invoke-Tests.ps1 -Module <Name>
