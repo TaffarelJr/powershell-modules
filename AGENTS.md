@@ -30,6 +30,11 @@ them under `test/<ModuleName>/`, and each module's README says what it does.
   installs any that is missing or older than the manifest asks. CI runs the
   same per affected module; a child `pwsh` in a test is only for a claim about
   the process exit status.
+- A module runs a program only through `TaffarelJr.ProcessInvocation`
+  (`Invoke-CommandLine`, `Invoke-TolerantCommandLine`, or a tool's helper built
+  on them), never with `&`, `Start-Process` or `[Process]::Start` (a detached
+  GUI launcher excepted), so a unit test fakes it with `Use-FakeCommand` and
+  runs no real tool.
 - The published package is one `.psm1` built by `build/Build-Module.ps1`, so
   a function file never uses `$PSScriptRoot`. The `Draft Release` and
   `Publish Module` workflows release one module at a time, on the tag

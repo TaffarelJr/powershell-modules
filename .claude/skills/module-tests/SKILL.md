@@ -149,12 +149,16 @@ never write Pester's `Describe` or `It`. Use `TaffarelJr.TestKit`:
 - A file that cannot run here ends `exit (Skip-TestRun -Reason '...')` before
   its first case. A file with no assertions fails; one whose checks do not go
   through the kit ends `exit (Complete-TestRun -AllowEmpty)`.
-- `Use-ReplacedFunction -Module $module -Name 'Invoke-Tool' -Body { ... }
-  -ScriptBlock { ... }` is the seam for a private helper: the module's
-  function is the stub while the block runs and is put back in a `finally`.
-  Record what the module passed from inside the body, into a variable of the
-  test's own. It is the one way to stub a module function here; a local
-  fixture that does the same with `Set-Item function:script:` is a duplicate.
+- `Use-FakeCommand` fakes a command while a block runs, and takes the fake out
+  in a `finally`. `-Name gh -Answer @{ Output = '...'; ExitCode = 0 }` fakes a
+  program for code that runs it through ProcessInvocation: one answer for each
+  call, the last repeating, and `Calls` holds what the code sent.
+  `-Name Invoke-Tool -Module $module -Body { ... }` fakes a PowerShell command
+  in that module's scope, a private function or one it imported; the body
+  declares the parameters it uses with `param()`, and records what the module
+  passed into a `$script:` variable of the test's own. It is the one way to
+  fake a command here: a shim on `PATH`, or a local fixture that does the same
+  with `Set-Item function:script:`, is a duplicate.
 - A block handed to `Assert-Throws`, `Get-HostOutput`, `Get-WarningOutput` or
   `Get-WhatIfOutput` runs with `$ErrorActionPreference` pinned to `Stop`, so a
   non-terminating error inside it counts as a throw (the first) or fails the
@@ -187,11 +191,9 @@ several things. The in-process forms that cover what children used to:
 ## Fakes and fixtures
 
 - Outside `*.Live` and `*.Contract` files, never the real tool, the real user
-  config or the real network. For `gh`, `test/GitHubTestHelper.ps1`:
-  `New-FakeGitHubCli -Output -ErrorOutput -ExitCode -Sequence` puts a shim first
-  on `PATH`; read calls with `Get-FakeGitHubCall -Fixture`; remove it with
-  `Remove-FakeGitHubCli -Fixture` in `finally`; `Use-FakePollClock` (with
-  `-Module <module>`) makes waits instant. For `git`, throwaway repositories from
+  config or the real network. For `gh`, `Use-FakeCommand -Name gh -Answer ...`;
+  `Use-FakePollClock` (with `-Module <module>`) makes waits instant. For `git`,
+  throwaway repositories from
   `GitTestHelper.ps1`, which pins `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`,
   strips the repository variables and skips below the minimum git
   (`Get-GitTestSkipReason`). A test that writes git config uses
