@@ -109,7 +109,8 @@ Copy `src/TaffarelJr.Tally/TaffarelJr.Tally.psd1` and keep its key order.
 - Literal export lists, never `'*'`. `Description` is one string: a `+`
   concatenation does not load in a data file.
 - `RequiredModules` names each dependency with the `ModuleVersion` it was built
-  against, which is a minimum, not a pin (`publishing-modules`).
+  against, which is a minimum, not a pin (`publishing-modules`). A release
+  saves each one from the Gallery, so that version is one already published.
 - Tags include `PSEdition_Core`. Add a platform tag (`Windows`, `Linux`,
   `MacOS`) only once the module's tests passed there.
 - `ProjectUri`, `LicenseUri`, `ReleaseNotes` (the module's `CHANGELOG.md` URL)

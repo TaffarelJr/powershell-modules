@@ -162,8 +162,11 @@ checklist is the check.
   module's commits since its last release. A module keeps one draft, which a
   newer one replaces. It builds the module into one file, stamps the
   version and the release page link into the built manifest, writes the
-  changelog into the package, checks and packs it, attests it, and creates a
-  draft release `<Name>/vX.Y.Z` with the `.nupkg` attached. Nothing is
+  changelog into the package, saves the modules it requires from the Gallery
+  (each at its minimum version or later), checks and packs it against them,
+  attests it, and creates a draft release `<Name>/vX.Y.Z` with the `.nupkg`
+  attached. So a minimum is checked against what is published, and a
+  dependency that is not released yet stops the draft. Nothing is
   committed and no tag exists yet. Publishing the draft creates the tag and
   runs `Publish Module`, which downloads that package, checks it against the
   tag, verifies its attestation, pushes it to GitHub Packages and the Gallery,
@@ -179,8 +182,9 @@ checklist is the check.
   private until the owner makes it public and links it to the repository once.
   The READMEs name only the Gallery.
 - `Publish-PSResource` runs `Test-ModuleManifest` itself, and that fails when a
-  `RequiredModules` entry is not installed in the session. In CI put `src` on
-  `PSModulePath` first, or install the dependency from the Gallery; never
+  `RequiredModules` entry is not installed in the session. In CI put the
+  required modules on `PSModulePath` first (`build/Save-RequiredModule.ps1`
+  saves them from the Gallery), or install them there; never
   `-SkipModuleManifestValidate`, which skips the other checks too. Run
   `Test-ModuleManifest -ErrorAction Stop` the same way beforehand: without
   `-ErrorAction Stop` a manifest with errors still returns a module object. It
@@ -240,8 +244,9 @@ release writes it, and nobody edits it by hand.
   published. Run from the Actions tab with a release tag, it refreshes a module
   without releasing it, which is how a change to the generator reaches a module.
   A change merged to `main` reaches the wiki at the module's next release.
-- Making the pages imports the released module, which runs its code, so that
-  job holds a token that can only read and does not keep it. It hands its one
+- Making the pages imports the released module, which runs its code and that
+  of the modules it requires, saved from the Gallery first, so that job holds
+  a token that can only read and does not keep it. It hands its one
   commit to a second job, as a git bundle, and that job holds the token that
   can write and runs nothing from the package: `Send-WikiChange.ps1` pushes
   only a single commit by the Actions bot, on top of the wiki's tip, that
