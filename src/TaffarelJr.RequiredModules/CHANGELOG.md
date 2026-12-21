@@ -17,7 +17,8 @@ The format follows [Keep a Changelog][changelog], and the module follows
   the PowerShell Gallery for the current user and without a prompt, checks that
   each is then found, and fails with the reason, the command to run by hand and
   the documentation link when it is not. `Install-RequiredModule` installs and
-  returns without checking.
+  returns without checking. `Import-RequiredModule` imports the modules into the
+  global session, leaving one already loaded at a good enough version as it is.
 
 <!-- Public URIs (alphabetical) -->
 
