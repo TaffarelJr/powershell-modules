@@ -17,7 +17,8 @@
       4. Set-ManifestRelease writes the version and the release page link
          into the built manifest.
       5. Test-BuiltModule checks the folder.
-      6. Compress-PSResource packs the folder into the .nupkg.
+      6. Compress-PSResource packs the folder into the .nupkg, with the source
+         root on PSModulePath so RequiredModules resolve.
 
     The repository is never written to: the version and the changelog exist
     only in the output folder and in the package.
@@ -118,7 +119,16 @@ $null = & (Join-Path $here 'Test-BuiltModule.ps1') -Path $built.Path -SourceRoot
 Import-Module Microsoft.PowerShell.PSResourceGet
 $packages = Join-Path $work 'package'
 $null = New-Item -ItemType Directory -Path $packages -Force
-$package = Compress-PSResource -Path $built.Path -DestinationPath $packages -PassThru
+$pathBefore = $env:PSModulePath
+try {
+    # Compress-PSResource runs Test-ModuleManifest, which needs RequiredModules to resolve
+    $env:PSModulePath = $sourceRoot + [Path]::PathSeparator + $pathBefore
+    $package = Compress-PSResource -Path $built.Path -DestinationPath $packages -PassThru
+}
+finally {
+    $env:PSModulePath = $pathBefore
+}
+
 $commit = (& git -C $repositoryRoot rev-parse HEAD).Trim()
 
 return [PSCustomObject]@{
