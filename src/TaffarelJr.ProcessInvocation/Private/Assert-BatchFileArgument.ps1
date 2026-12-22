@@ -1,6 +1,3 @@
-using namespace System.IO
-using namespace System.Management.Automation
-
 function Assert-BatchFileArgument {
     <#
     .SYNOPSIS
@@ -16,45 +13,40 @@ function Assert-BatchFileArgument {
         next.
 
         Arguments without them are left alone, and so is every command that is
-        not a batch file. Windows drops a trailing space or dot from a file's
-        name, so 'tool.cmd ' is a batch file too.
-    .PARAMETER Command
-        The command that will really run, as Find-CommandLineTarget resolved it,
-        an alias already followed to its target. $null when nothing was found,
-        which is never a batch file.
+        not a batch file.
+    .PARAMETER Kind
+        What the command is, as Get-CommandLineKind says. Only BatchFile is
+        checked.
+    .PARAMETER Name
+        The batch file, for the message.
     .PARAMETER Arguments
         The arguments it is about to get.
     #>
     [CmdletBinding()]
     param(
-        [AllowNull()]
-        [CommandInfo]$Command,
+        [Parameter(Mandatory)]
+        [ValidateSet('BatchFile', 'Other', 'Program')]
+        [string]$Kind,
+
+        [string]$Name,
 
         [AllowEmptyCollection()]
         [AllowEmptyString()]
         [string[]]$Arguments = @()
     )
 
-    $index = -1
-    for ($i = 0; $i -lt $Arguments.Count; $i++) {
-        if ($Arguments[$i] -match '["&|<>^%]') {
-            $index = $i
-            break
-        }
-    }
-
-    if (-not $IsWindows -or $index -lt 0) {
+    if ($Kind -ne 'BatchFile') {
         return
     }
 
-    $isApplication = $Command -is [ApplicationInfo]
-    $extension = if ($isApplication) { [Path]::GetExtension($Command.Source.TrimEnd(' ', '.')) }
-    if ($extension -in '.cmd', '.bat') {
-        $shown = Hide-UrlCredential -Text $Command.Source
-        throw "Argument $($index + 1) for the batch file '$shown' holds one of "" & | < > ^ %." +
-        ' cmd.exe parses a batch file''s arguments again,' +
-        ' where those characters would run commands, redirect, or expand variables.' +
-        ' Call the program''s real .exe instead,' +
-        ' or pass the value through -StdIn, -Environment, or a file.'
+    for ($i = 0; $i -lt $Arguments.Count; $i++) {
+        if ($Arguments[$i] -match '["&|<>^%]') {
+            $shown = Hide-UrlCredential -Text $Name
+            throw "Argument $($i + 1) for the batch file '$shown' holds one of "" & | < > ^ %." +
+            ' cmd.exe parses a batch file''s arguments again,' +
+            ' where those characters would run commands, redirect, or expand variables.' +
+            ' Call the program''s real .exe instead,' +
+            ' or pass the value through -StdIn, -Environment, or a file.'
+        }
     }
 }

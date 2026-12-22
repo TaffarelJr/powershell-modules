@@ -193,7 +193,46 @@ A message that can hold either goes through both.
   What goes to `-StdIn` is never shown.
   A caller's own `-Verbose`, or its `$VerbosePreference`,
   reaches the call even from another module.
-- A test can fake a command, so that a call is answered and nothing runs.
+- A test can let an object answer a call, so that nothing runs.
+  The module keeps a process-wide list of such objects, newest first,
+  for a test kit to fill.
+  The slot the list is in is named by
+  `PrivateData.CommandLineInterceptorSlot` in the module's manifest,
+  and it holds a `System.Collections.Generic.LinkedList[object]`.
+  Whoever adds or removes an object locks the list itself,
+  and a call takes a copy under that lock before it asks anyone.
+  An object has a `Respond` method that takes the request
+  and returns an answer, or `$null` to let the next object try.
+  A call nobody answers goes on as usual.
+  An exception `Respond` throws reaches the caller as it is,
+  not as a command that could not be started.
+  A request has `Command` as the caller gave it, `Arguments`, `StdIn`,
+  `WorkingDirectory` in full, `Environment`, and `TimeoutSeconds`,
+  each `$null` when the call did not give it;
+  `SeparateStderr`, true or false;
+  and `Kind`, `BatchFile`, `Program`, or `Other`.
+  It is a copy, and never holds `-Mask`, because a mask is a secret.
+  Nothing is looked for, so `Kind` is judged by the name alone:
+  a name ending in `.cmd` or `.bat` is a batch file on Windows,
+  and any other is a program.
+  An answer is a dictionary of any kind,
+  its keys matched without regard to case,
+  with `Output`, `ErrorOutput`, `ExitCode`, `Started`, and `TimedOut`,
+  each optional, and an empty one is a success that printed nothing.
+  A text is split into lines as a process's is.
+  An answer that is not a dictionary is refused,
+  and so is one that says `TimedOut` for a call that gave no `-TimeoutSeconds`,
+  which a real call cannot do.
+  The reason of a command that did not start is shown
+  with the credential a URL in it carries hidden.
+  The checks that come before a command is looked for still run:
+  an `-Environment` name that cannot be a variable's,
+  a `-WorkingDirectory` that does not exist, and the verbose line.
+  The checks that depend on what the command is run after it has answered,
+  by `Kind`: a batch file's arguments, and `--%` for a program,
+  so a call that breaks one is refused after the object was asked.
+  The table below is asked after the list.
+- A test can also fake a command, so that a call is answered and nothing runs.
   The module creates a table for them when it is imported,
   in the process-wide slot `TaffarelJr.ProcessInvocation.Fakes.v1`,
   and `TaffarelJr.TestKit` is what fills it.
@@ -240,6 +279,7 @@ or runs in a working directory that does not exist,
 and returns no output for a call that failed.
 The other failures of the module's own are a `SecureString` given as `-Mask`,
 a `-WorkingDirectory` on a provider other than the file system,
+an answer from an interceptor that a real call cannot give,
 an `-Environment` name that cannot be a variable's,
 an argument a batch file cannot be trusted with,
 and a `--%` argument given to a program.

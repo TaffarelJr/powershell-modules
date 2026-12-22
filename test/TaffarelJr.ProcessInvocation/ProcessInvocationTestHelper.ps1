@@ -1,5 +1,7 @@
 using namespace System.Collections.Concurrent
+using namespace System.Collections.Generic
 using namespace System.IO
+using namespace System.Threading
 
 function New-ChildScriptFolder {
     <#
@@ -66,6 +68,68 @@ function Get-ChildArgument {
     )
 
     return @('-NoProfile', '-NonInteractive', '-File', $Script) + $Argument
+}
+
+function Use-CommandLineInterceptor {
+    <#
+    .SYNOPSIS
+        Registers an interceptor while a block runs, then returns the requests
+        it was asked about and what the block wrote.
+    .DESCRIPTION
+        The interceptor is an object whose Respond method records the request
+        and runs -Respond with it; what -Respond writes is the answer, and
+        writing nothing declines. It is registered as the newest interceptor and
+        removed in a finally, so a nested call is asked before an enclosing one.
+    .PARAMETER Respond
+        Runs for each request, with the request as its argument.
+    .PARAMETER ScriptBlock
+        The code that makes the calls.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [scriptblock]$Respond,
+
+        [Parameter(Mandatory)]
+        [scriptblock]$ScriptBlock
+    )
+
+    $module = Get-Module -Name TaffarelJr.ProcessInvocation
+    $registry = [AppDomain]::CurrentDomain.GetData($module.PrivateData['CommandLineInterceptorSlot'])
+    $requests = [List[object]]::new()
+    $answerer = $Respond
+    $handler = {
+        param($request)
+        $requests.Add($request)
+        & $answerer $request
+    }.GetNewClosure()
+    $interceptor = [PSCustomObject]@{}
+    $interceptor | Add-Member -MemberType ScriptMethod -Name Respond -Value $handler
+    [Monitor]::Enter($registry)
+    try {
+        $node = $registry.AddFirst($interceptor)
+    }
+    finally {
+        [Monitor]::Exit($registry)
+    }
+
+    try {
+        $output = @(& $ScriptBlock)
+    }
+    finally {
+        [Monitor]::Enter($registry)
+        try {
+            $registry.Remove([LinkedListNode[object]]$node)
+        }
+        finally {
+            [Monitor]::Exit($registry)
+        }
+    }
+
+    return [PSCustomObject]@{
+        Requests = $requests.ToArray()
+        Output   = $output
+    }
 }
 
 function Use-FakeEntry {

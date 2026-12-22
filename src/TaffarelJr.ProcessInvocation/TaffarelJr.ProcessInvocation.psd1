@@ -21,6 +21,8 @@
     AliasesToExport   = @()
 
     PrivateData       = @{
+        CommandLineInterceptorSlot = 'TaffarelJr.ProcessInvocation.CommandLineInterceptors.v1'
+
         PSData = @{
             Tags         = @(
                 'Credential', 'Environment', 'ExitCode', 'Invoke', 'Mask', 'NativeCommand',

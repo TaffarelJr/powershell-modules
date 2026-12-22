@@ -45,8 +45,11 @@ function Invoke-CommandLineCapture {
         command line is written to the verbose stream, before anything runs.
         What it returns is not masked: each caller decides what to show.
 
-        A command a test has faked is answered here, before any command is
-        looked for, whichever route the call would have taken
+        A call an interceptor answers, as a test double does, is answered here,
+        before any command is looked for, whichever route the call would have
+        taken (Find-CommandLineInterceptorAnswer). Its arguments are checked
+        as for a real command, by its name alone, since none is looked for.
+        A command a test has faked in the table is answered the same way
         (Get-FakeCommandLineResult).
     .PARAMETER Command
         The command to run. Through the call operator a PowerShell function or
@@ -137,6 +140,24 @@ function Invoke-CommandLineCapture {
         }
     }
 
+    $isDirect = $Environment -or $TimeoutSeconds -gt 0
+
+    if ($script:CommandLineInterceptors.Count -gt 0) {
+        $request = New-CommandLineRequest @fake
+        $answer = Find-CommandLineInterceptorAnswer -Request $request
+        if ($null -ne $answer) {
+            Assert-ArgumentsReachCommandUnchanged -Kind $request.Kind -Name $Command -Arguments $Arguments `
+                -IsDirect:$isDirect
+
+            $intercepted = ConvertTo-CommandLineResultFromInterceptorAnswer -Request $request -Answer $answer
+            if ($intercepted.Started) {
+                $global:LASTEXITCODE = $intercepted.ExitCode
+            }
+
+            return $intercepted
+        }
+    }
+
     $faked = Get-FakeCommandLineResult @fake
     if ($null -ne $faked) {
         if ($faked.Started) {
@@ -151,13 +172,11 @@ function Invoke-CommandLineCapture {
     }
 
     try {
-        $isDirect = $Environment -or $TimeoutSeconds -gt 0
         $resolved = Find-CommandLineTarget -Command $Command -ApplicationOnly:$isDirect
 
-        Assert-BatchFileArgument -Command $resolved -Arguments $Arguments
-        if (-not $isDirect) {
-            Assert-StopParsingArgument -Command $resolved -Arguments $Arguments
-        }
+        $kind = Get-CommandLineKind -Resolved $resolved
+        $found = $kind -eq 'Other' ? '' : $resolved.Source
+        Assert-ArgumentsReachCommandUnchanged -Kind $kind -Name $found -Arguments $Arguments -IsDirect:$isDirect
 
         if ($isDirect) {
             $direct = @{
