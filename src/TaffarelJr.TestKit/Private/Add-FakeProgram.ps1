@@ -1,22 +1,24 @@
 using namespace System.Collections
-using namespace System.Collections.Concurrent
-using namespace System.IO
+using namespace System.Collections.Generic
 
 function Add-FakeProgram {
     <#
     .SYNOPSIS
-        Puts a program's answers where TaffarelJr.ProcessInvocation reads them.
+        Puts a program's fake where TaffarelJr.ProcessInvocation asks for it.
     .DESCRIPTION
-        Not exported. Checks the answers, then sets the entry for the program in
-        the process-wide table that ProcessInvocation 0.2.0 or later creates,
-        and refuses when no loaded ProcessInvocation has created it.
+        Not exported. Refuses when a loaded ProcessInvocation does not read the
+        list of fakes (Assert-EveryProcessInvocationCopyReadsTheInterceptorSlot)
+        or when no ProcessInvocation has created the list. Checks the answers,
+        then registers a FakeProgram, which answers the calls to the program
+        from then on, newest fake first.
     .PARAMETER Name
         The program, as the caller named it.
     .PARAMETER Answer
         One dictionary for each call, in order.
     .OUTPUTS
         A hashtable with Calls, the queue of call records, and Remove, a script
-        block that puts back the entry that was there before, or removes it.
+        block that takes this fake out of the list again and leaves any other
+        fake of the same program where it was.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -29,8 +31,10 @@ function Add-FakeProgram {
         [IDictionary[]]$Answer
     )
 
-    $table = [AppDomain]::CurrentDomain.GetData('TaffarelJr.ProcessInvocation.Fakes.v1')
-    if ($table -isnot [ConcurrentDictionary[string, object]]) {
+    Assert-EveryProcessInvocationCopyReadsTheInterceptorSlot
+
+    $registry = [AppDomain]::CurrentDomain.GetData($script:CommandLineInterceptorSlot)
+    if ($registry -isnot [LinkedList[object]]) {
         throw 'No loaded TaffarelJr.ProcessInvocation can fake a command: import version 0.2.0 or later first.'
     }
 
@@ -58,26 +62,11 @@ function Add-FakeProgram {
             $copy
         })
 
-    $key = [Path]::GetFileNameWithoutExtension($Name)
-    $entry = @{
-        Answers = $answers
-        Calls   = [ConcurrentQueue[object]]::new()
-        Next    = 0
-    }
-    $previous = $null
-    $hadPrevious = $table.TryGetValue($key, [ref]$previous)
-    $table[$key] = $entry
+    $fake = [FakeProgram]::new($Name, $answers)
+    $fake.Register($registry)
 
     return @{
-        Calls  = $entry.Calls
-        Remove = {
-            if ($hadPrevious) {
-                $table[$key] = $previous
-            }
-            else {
-                $removed = $null
-                $null = $table.TryRemove($key, [ref]$removed)
-            }
-        }.GetNewClosure()
+        Calls  = $fake.Calls
+        Remove = { $fake.Unregister() }.GetNewClosure()
     }
 }

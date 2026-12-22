@@ -15,9 +15,10 @@ function Use-FakeCommand {
         an environment, and whether or not the program is installed. Nothing
         runs. Each call is answered from -Answer and recorded.
 
-        The program is named by its file name without the extension and without
-        regard to case, so gh, GH.exe and a full path to it are one program. A
-        program run any other way, with & or Start-Process, is not caught.
+        The program is named by its file name, without regard to case and
+        without a final .exe, .cmd, .bat or .com, so gh, GH.exe and a full path
+        to it are one program, and python3.12 is not python3.11. A program run
+        any other way, with & or Start-Process, is not caught.
 
         An answer is a dictionary with any of Output and ErrorOutput (text, or
         an array of lines), ExitCode (an integer, 0 by default), Started (false
@@ -33,8 +34,14 @@ function Use-FakeCommand {
         Environment holds what the call gave.
 
         This needs TaffarelJr.ProcessInvocation 0.2.0 or later to be loaded
-        before the call, and stops with an error when none is, so a version that
-        cannot fake never lets the real program run.
+        before the call. It stops with an error, before the block runs, when a
+        copy loaded in this runspace does not read the list of fakes, and
+        checks the loaded copies once more after the block, in case it
+        imported one of its own: that check fails the call, but cannot undo a
+        program the block already ran. A copy that only another runspace
+        loads, such as one a ForEach-Object -Parallel worker imports, is not
+        seen. A fake is seen by every runspace that uses a copy that reads
+        the list.
 
         A PowerShell command is faked with -Body, -Module or both, and its name
         is given without a module. The fake has the real command's own
@@ -66,7 +73,7 @@ function Use-FakeCommand {
         ends it. A variable the block assigns is its own: return what the test
         needs. What it throws ends this command with that error unless
         -CaptureError is given. The fake is removed in a finally, and a fake of
-        the same program that was already in place is put back. A PowerShell
+        the same program that was already in place answers again. A PowerShell
         command already faked by an enclosing call is refused.
 
         A fake pins what the code sends, not whether the program accepts it: a
@@ -197,6 +204,10 @@ function Use-FakeCommand {
     }
     finally {
         & $fake.Remove
+    }
+
+    if ($PSCmdlet.ParameterSetName -eq 'Program') {
+        Assert-EveryProcessInvocationCopyReadsTheInterceptorSlot
     }
 
     return [PSCustomObject]@{
