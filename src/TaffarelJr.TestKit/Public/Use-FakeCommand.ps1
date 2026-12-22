@@ -1,21 +1,19 @@
 using namespace System.Collections
-using namespace System.Collections.Concurrent
 using namespace System.Collections.Generic
-using namespace System.IO
 using namespace System.Management.Automation
 
 function Use-FakeCommand {
     <#
     .SYNOPSIS
-        Fakes a command-line program while a script block runs, and returns the
-        calls the block made to it.
+        Fakes a program or a PowerShell command while a script block runs, and
+        returns the calls the block made to it.
     .DESCRIPTION
-        Code under test that runs a program through TaffarelJr.ProcessInvocation
-        (Invoke-CommandLine, Invoke-TolerantCommandLine, or a helper built on
-        them) reaches the fake instead of the program: by either route, with or
-        without a timeout or an environment, and whether or not the program is
-        installed. Nothing runs. Each call is answered from -Answer and
-        recorded.
+        A program, such as gh or git, is faked with -Answer. Code under test
+        that runs it through TaffarelJr.ProcessInvocation (Invoke-CommandLine,
+        Invoke-TolerantCommandLine, or a helper built on them) reaches the fake
+        instead of the program: by either route, with or without a timeout or
+        an environment, and whether or not the program is installed. Nothing
+        runs. Each call is answered from -Answer and recorded.
 
         The program is named by its file name without the extension and without
         regard to case, so gh, GH.exe and a full path to it are one program. A
@@ -34,26 +32,59 @@ function Use-FakeCommand {
         each $null when the call did not give it. Use fake values for a secret:
         Environment holds what the call gave.
 
+        This needs TaffarelJr.ProcessInvocation 0.2.0 or later to be loaded
+        before the call, and stops with an error when none is, so a version that
+        cannot fake never lets the real program run.
+
+        A PowerShell command is faked with -Body, -Module or both, and its name
+        is given without a module. The fake has the real command's own
+        parameters, so it binds as the real one does: a misspelled parameter, a
+        value outside a ValidateSet and a missing mandatory parameter fail as
+        they would. It is an alias to a generated function, and an alias is
+        found before a function or a cmdlet, so the real command is never
+        touched and a command that a module imported from another is covered.
+        Without -Module the fake is global: every caller sees it, and it is
+        found before a module's own function of the same name. With -Module it
+        is in that module's scope, which is where the module looks first,
+        private functions included, and only that module sees it.
+
+        -Body runs for each call, with the parameters the call bound splatted
+        into it; a block that uses them declares them with param(). What it
+        writes is the command's output, and Write-Error or a throw fails the
+        call as the real command would. Without -Body the fake writes nothing.
+        The result's Calls holds one hashtable for each call: the parameters
+        the caller bound, by name. A command that takes pipeline input is
+        called for each record.
+
+        A dynamic parameter is not in the real command's metadata, so the fake
+        lacks it, and a call written Module\Command skips the fake. The fake is
+        in this runspace only: another one, such as a ForEach-Object -Parallel
+        block, calls the real command.
+
         The block runs with $ErrorActionPreference set to Stop, in the caller's
         scope and globally, and both are put back afterwards, so a failing call
         ends it. A variable the block assigns is its own: return what the test
         needs. What it throws ends this command with that error unless
         -CaptureError is given. The fake is removed in a finally, and a fake of
-        the same program that was already in place is put back.
-
-        This needs TaffarelJr.ProcessInvocation 0.2.0 or later to be loaded
-        before the call, and stops with an error when none is, so a version that
-        cannot fake never lets the real program run.
+        the same program that was already in place is put back. A PowerShell
+        command already faked by an enclosing call is refused.
 
         A fake pins what the code sends, not whether the program accepts it: a
         test that runs the real program is what proves that.
     .PARAMETER Name
-        The program to fake, such as gh or git.
+        The program to fake, such as gh or git, or the PowerShell command, such
+        as Get-Date.
     .PARAMETER Answer
         One answer for each call, in order. A single dictionary is the answer to
-        every call.
+        every call. Makes the fake a program.
+    .PARAMETER Module
+        The module whose scope gets the fake of a PowerShell command: its
+        PSModuleInfo, or the name of a loaded module. Without it, the fake is
+        global.
+    .PARAMETER Body
+        What the fake of a PowerShell command runs for each call.
     .PARAMETER ScriptBlock
-        The code that runs the program. It sees the caller's variables and
+        The code that runs the command. It sees the caller's variables and
         functions.
     .PARAMETER CaptureError
         Returns what the block threw as the result's Error instead of throwing
@@ -86,19 +117,40 @@ function Use-FakeCommand {
             -Message 'It stops at the first failure'
 
         Makes the first call fail, and checks the code gave up and reported it.
+    .EXAMPLE
+        $module = Get-Module TaffarelJr.Example
+        $run = Use-FakeCommand -Name Show-Success -Module $module `
+            -ScriptBlock { Invoke-Report }
+        Assert-Equal -Expected 1 -Actual $run.Calls.Count `
+            -Message 'It reports success once'
+
+        Fakes a command that the module imported from another, only inside that
+        module, and checks the module called it once.
+    .EXAMPLE
+        $run = Use-FakeCommand -Name Get-Date -Body { [datetime]'2026-01-02' } `
+            -ScriptBlock { Get-Today }
+
+        Makes Get-Date return a fixed day for every caller while Get-Today runs.
     .LINK
         https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.TestKit/README.md
     .LINK
         Get-HostOutput
     #>
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'Program')]
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory)]
-        [ValidatePattern('\S', ErrorMessage = 'The program''s name cannot be blank.')]
+        [ValidatePattern('\S', ErrorMessage = 'The command''s name cannot be blank.')]
         [string]$Name,
 
+        [Parameter(ParameterSetName = 'Program')]
         [IDictionary[]]$Answer = @(),
+
+        [Parameter(ParameterSetName = 'PowerShell')]
+        [object]$Module,
+
+        [Parameter(ParameterSetName = 'PowerShell')]
+        [scriptblock]$Body,
 
         [Parameter(Mandatory)]
         [scriptblock]$ScriptBlock,
@@ -108,34 +160,20 @@ function Use-FakeCommand {
 
     $ErrorActionPreference = 'Stop'
 
-    $table = [AppDomain]::CurrentDomain.GetData('TaffarelJr.ProcessInvocation.Fakes.v1')
-    if ($table -isnot [ConcurrentDictionary[string, object]]) {
-        throw 'No loaded TaffarelJr.ProcessInvocation can fake a command: import version 0.2.0 or later first.'
+    if ($PSCmdlet.ParameterSetName -eq 'PowerShell') {
+        $fake = Add-FakePowerShellCommand -Name $Name -Module $Module -Body $Body
     }
-
-    $allowed = 'ErrorOutput', 'ExitCode', 'Output', 'Started', 'TimedOut'
-    $answers = @(foreach ($item in $Answer) {
-            $copy = @{}
-            foreach ($field in $item.PSBase.Keys) {
-                if ($field -notin $allowed) {
-                    throw "An answer has the key '$field', which is not one of: $($allowed -join ', ')."
-                }
-
-                $copy[$field] = $item[$field]
+    else {
+        if (-not $PSBoundParameters.ContainsKey('Answer')) {
+            $command = Get-Command -Name $Name -CommandType Alias, Cmdlet, Filter, Function -ErrorAction Ignore
+            if ($command) {
+                throw "'$Name' is a PowerShell command: give -Body to fake it, " +
+                    'or -Answer to fake a program of that name.'
             }
+        }
 
-            if ($copy.ContainsKey('ExitCode') -and $copy['ExitCode'] -isnot [int]) {
-                throw 'An answer''s ExitCode must be an integer.'
-            }
-
-            foreach ($flag in 'Started', 'TimedOut') {
-                if ($copy.ContainsKey($flag) -and $copy[$flag] -isnot [bool]) {
-                    throw "An answer's $flag must be `$true or `$false."
-                }
-            }
-
-            $copy
-        })
+        $fake = Add-FakeProgram -Name $Name -Answer $Answer
+    }
 
     $pins = @(
         @{
@@ -143,17 +181,8 @@ function Use-FakeCommand {
             Value    = [ActionPreference]::Stop
         }
     )
-    $key = [Path]::GetFileNameWithoutExtension($Name)
-    $entry = @{
-        Answers = $answers
-        Calls   = [ConcurrentQueue[object]]::new()
-        Next    = 0
-    }
     $output = [List[object]]::new()
     $thrown = $null
-    $previous = $null
-    $hadPrevious = $table.TryGetValue($key, [ref]$previous)
-    $table[$key] = $entry
     try {
         try {
             Invoke-PinnedBlock -ScriptBlock $ScriptBlock -Pin $pins | ForEach-Object { $output.Add($_) }
@@ -167,17 +196,11 @@ function Use-FakeCommand {
         }
     }
     finally {
-        if ($hadPrevious) {
-            $table[$key] = $previous
-        }
-        else {
-            $removed = $null
-            $null = $table.TryRemove($key, [ref]$removed)
-        }
+        & $fake.Remove
     }
 
     return [PSCustomObject]@{
-        Calls  = $entry.Calls.ToArray()
+        Calls  = $fake.Calls.ToArray()
         Output = $output.ToArray()
         Error  = $thrown
     }

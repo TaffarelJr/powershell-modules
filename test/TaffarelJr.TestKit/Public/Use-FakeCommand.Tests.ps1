@@ -182,4 +182,12 @@ $run = Use-FakeCommand -Name 'zz-tool' -Answer @{ Output = 'outer' } -ScriptBloc
 Assert-Equal -Expected $true -Actual $run.Output[0] `
     -Message 'A fake of the same program is put back when the inner one ends'
 
+#───────────────────────────────────────────────────────────────────────────────
+# Act
+$run = Use-FakeCommand -Name 'Get-Date' -Answer @{ Output = 'x' } -ScriptBlock { $table.ContainsKey('Get-Date') }
+
+# Assert
+Assert-Equal -Expected $true -Actual $run.Output[0] `
+    -Message 'With -Answer a name that is also a PowerShell command is faked as a program'
+
 exit (Complete-TestRun)
