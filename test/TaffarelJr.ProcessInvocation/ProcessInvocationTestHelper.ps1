@@ -1,4 +1,72 @@
 using namespace System.Collections.Concurrent
+using namespace System.IO
+
+function New-ChildScriptFolder {
+    <#
+    .SYNOPSIS
+        Creates a folder holding the two scripts a child pwsh runs in these
+        tests.
+    .DESCRIPTION
+        emit.ps1 takes an exit code, the lines to write to stdout and the lines
+        to write to stderr, the lines of each set joined with a bar, and
+        ignores any further arguments. echo.ps1 writes its arguments as one line
+        of JSON, so a test sees exactly what the child was handed. stdin.ps1
+        writes everything it reads from standard input as one JSON string.
+    .OUTPUTS
+        An object with Folder, Emit, Echo and StdIn, the paths. Remove Folder
+        when the test is done.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param()
+
+    $folder = Join-Path ([Path]::GetTempPath()) "pi-test-$([guid]::NewGuid().ToString('N'))"
+    $null = New-Item -ItemType Directory -Path $folder
+    $emit = Join-Path $folder 'emit.ps1'
+    $echo = Join-Path $folder 'echo.ps1'
+    $emitBody = @'
+$code = [int]$args[0]
+foreach ($line in ($args[1] -split '\|')) { if ($line) { [Console]::Out.WriteLine($line) } }
+foreach ($line in ($args[2] -split '\|')) { if ($line) { [Console]::Error.WriteLine($line) } }
+exit $code
+'@
+    Set-Content -LiteralPath $emit -Value $emitBody
+    Set-Content -LiteralPath $echo -Value '$args | ConvertTo-Json -Compress -AsArray'
+    $stdin = Join-Path $folder 'stdin.ps1'
+    Set-Content -LiteralPath $stdin -Value '[Console]::In.ReadToEnd() | ConvertTo-Json -Compress'
+
+    return [PSCustomObject]@{
+        Folder = $folder
+        Emit   = $emit
+        Echo   = $echo
+        StdIn  = $stdin
+    }
+}
+
+function Get-ChildArgument {
+    <#
+    .SYNOPSIS
+        Returns the arguments that make pwsh run a script file and nothing else.
+    .PARAMETER Script
+        The script to run.
+    .PARAMETER Argument
+        What the script is handed.
+    .OUTPUTS
+        The argument vector, as an array.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Script,
+
+        [AllowEmptyCollection()]
+        [AllowEmptyString()]
+        [string[]]$Argument = @()
+    )
+
+    return @('-NoProfile', '-NonInteractive', '-File', $Script) + $Argument
+}
 
 function Use-FakeEntry {
     <#
