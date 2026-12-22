@@ -29,7 +29,7 @@ Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'zz
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
     Invoke-CommandLine -Activity 'Probing' -Command 'zz-tool' -Arguments 'list', 'all'
 }
 
@@ -38,7 +38,7 @@ Assert-Equal -Expected @('list', 'all') -Actual $run.Calls[0].Arguments -Message
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
     Invoke-CommandLine 'zz-tool' @('list', 'all') -Activity 'Probing'
 }
 
@@ -48,7 +48,7 @@ Assert-Equal -Expected @('list', 'all') -Actual $run.Calls[0].Arguments -Message
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
     Invoke-CommandLine -Activity 'Probing' -Command 'zz-tool' -Argument $null
 }
 
@@ -57,7 +57,7 @@ Assert-Equal -Expected @() -Actual $run.Calls[0].Arguments -Message '$null for -
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
     Invoke-CommandLine -Activity 'Probing' -Command 'zz-tool' -Argument @('a', '', 'b')
 }
 
@@ -73,7 +73,7 @@ Assert-Throws -ScriptBlock { Invoke-TolerantCommandLine -Command 'zz-tool' -Time
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
     Invoke-TolerantCommandLine 'zz-tool' @('list', 'all')
 }
 
@@ -83,7 +83,7 @@ Assert-Equal -Expected @('list', 'all') -Actual $run.Calls[0].Arguments `
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -Arguments 'list'
 }
 

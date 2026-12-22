@@ -231,32 +231,8 @@ A message that can hold either goes through both.
   The checks that depend on what the command is run after it has answered,
   by `Kind`: a batch file's arguments, and `--%` for a program,
   so a call that breaks one is refused after the object was asked.
-  The table below is asked after the list.
-- A test can also fake a command, so that a call is answered and nothing runs.
-  The module creates a table for them when it is imported,
-  in the process-wide slot `TaffarelJr.ProcessInvocation.Fakes.v1`,
-  and `TaffarelJr.TestKit` is what fills it.
-  A command is matched by its file name
-  without the extension and without regard to case,
-  so `gh`, `gh.exe`, and a full path to it are one command.
-  A faked command is answered by either route,
-  whether it is installed or not.
-  An entry is a hashtable of `Answers`,
-  one dictionary for each call in order, the last one repeating;
-  `Calls`, a queue that takes a record of each call;
-  and `Next`, the position of the next answer.
-  An answer has `Output`, `ErrorOutput`, `ExitCode`, `Started`, and `TimedOut`,
-  each optional, and a call without one is a success that printed nothing.
-  A record has `Command`, `Arguments`, `StdIn`, `WorkingDirectory`,
-  `Environment`, and `TimeoutSeconds`,
-  each `$null` when the call did not give it.
-  The checks that come before a command is looked for still run:
-  an `-Environment` name that cannot be a variable's,
-  a `-WorkingDirectory` that does not exist, and the verbose line.
-  The checks that need a real command, a batch file's arguments and `--%`,
-  cannot.
-  The record's `Environment` holds the values the call gave,
-  so a test that fakes a command uses fake values.
+  A request's `Environment` holds the values the call gave,
+  so a test that answers a call uses fake values.
 - `Hide-UrlCredential` errs toward hiding too much:
   an `@` later in the text hides everything up to it too.
   It does not hide a token in a query string, as in `?access_token=...`.

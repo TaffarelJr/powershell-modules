@@ -18,7 +18,7 @@ $url = 'https://user:SENTINEL_PASSWORD_456@h.example/o/r'
 $answer = @{ ExitCode = 3; Output = "line with $secret in it" }
 
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer $answer -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer $answer -ScriptBlock {
     try {
         Invoke-CommandLine -Activity "Signing in with $secret" -Command 'zz-tool' `
             -Argument 'login', "--password=$secret" -Mask $secret
@@ -37,7 +37,7 @@ Assert-Equal -Expected "Signing in with *** failed: zz-tool login '--password=**
 $answer = @{ ExitCode = 3; Output = "cloned $url" }
 
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer $answer -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer $answer -ScriptBlock {
     try {
         Invoke-CommandLine -Activity 'Cloning' -Command 'zz-tool' -Argument 'clone', $url
     }
@@ -54,7 +54,7 @@ Assert-Equal -Expected $true -Actual $run.Output[0].Contains('h.example/o/r') `
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
     Invoke-CommandLine -Activity 'Cloning' -Command 'zz-tool' -Argument 'clone', $url, "--key=$secret" `
         -Mask $secret -StdIn 'SENTINEL_STDIN' -Environment @{ ZZ_VALUE = 'SENTINEL_ENV' } -Verbose 4>&1
 }
@@ -69,7 +69,7 @@ Assert-Equal -Expected $false -Actual $verbose[0].Contains('SENTINEL') `
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
     Invoke-CommandLine -Activity 'Listing' -Command 'zz-tool' -Argument 'list' 4>&1
 }
 $verbose = @($run.Output | Where-Object { $_ -is [VerboseRecord] })
@@ -82,7 +82,7 @@ Assert-Equal -Expected 0 -Actual $verbose.Count -Message 'Without -Verbose nothi
 $folder = [System.IO.Path]::GetTempPath()
 
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
     Invoke-CommandLine -Activity 'Listing' -Command 'zz-tool' -Argument 'list' `
         -WorkingDirectory $folder -Mask $folder -Verbose 4>&1
 }

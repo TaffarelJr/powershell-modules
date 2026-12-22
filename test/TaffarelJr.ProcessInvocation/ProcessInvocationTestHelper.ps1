@@ -1,4 +1,3 @@
-using namespace System.Collections.Concurrent
 using namespace System.Collections.Generic
 using namespace System.IO
 using namespace System.Threading
@@ -132,21 +131,24 @@ function Use-CommandLineInterceptor {
     }
 }
 
-function Use-FakeEntry {
+function Use-InterceptedProgram {
     <#
     .SYNOPSIS
-        Fakes one command while a block runs, then returns what the block wrote
-        and the calls it made.
+        Answers the calls to one program while a block runs, then returns what
+        the block wrote and the calls it made.
     .DESCRIPTION
-        Fills the table the module reads as its contract says, empties the entry
-        in a finally, and returns Output (what the block wrote, an array) and
-        Calls (the records, in the order they arrived).
+        Registers an interceptor (Use-CommandLineInterceptor) that answers a
+        call whose command is the program, by its file name without an
+        extension and without regard to case, and declines any other. Returns
+        Output (what the block wrote, an array) and Calls (the requests for the
+        program, in the order they arrived).
     .PARAMETER Name
-        The command's name, without a path or an extension.
+        The program's name, without a path or an extension.
     .PARAMETER Answer
-        One dictionary for each call, in order; the last one repeats.
+        One dictionary for each call, in order; the last one repeats. None gives
+        an empty answer, which is a success that printed nothing.
     .PARAMETER ScriptBlock
-        The code that calls the command.
+        The code that calls the program.
     #>
     [CmdletBinding()]
     param(
@@ -159,24 +161,33 @@ function Use-FakeEntry {
         [scriptblock]$ScriptBlock
     )
 
-    $module = Get-Module -Name TaffarelJr.ProcessInvocation
-    $table = & $module { Get-FakeCommandTable }
-    $entry = @{
-        Answers = $Answer
-        Calls   = [ConcurrentQueue[object]]::new()
-        Next    = 0
-    }
-    $table[$Name] = $entry
-    try {
-        $output = @(& $ScriptBlock)
-    }
-    finally {
-        $removed = $null
-        $null = $table.TryRemove($Name, [ref]$removed)
-    }
+    $program = $Name
+    $answers = $Answer
+    $position = @{ Next = 0 }
+    $isProgram = {
+        param($request)
+        $called = [Path]::GetFileNameWithoutExtension([string]$request.Command)
+        [string]::Equals($called, $program, [StringComparison]::OrdinalIgnoreCase)
+    }.GetNewClosure()
+    $respond = {
+        param($request)
+        if (-not (& $isProgram $request)) {
+            return
+        }
+
+        $index = $position.Next
+        $position.Next = $index + 1
+        if ($answers.Count -eq 0) {
+            return @{}
+        }
+
+        return $answers[[Math]::Min($index, $answers.Count - 1)]
+    }.GetNewClosure()
+
+    $run = Use-CommandLineInterceptor -Respond $respond -ScriptBlock $ScriptBlock
 
     return [PSCustomObject]@{
-        Calls  = $entry.Calls.ToArray()
-        Output = $output
+        Calls  = @($run.Requests | Where-Object { & $isProgram $_ })
+        Output = $run.Output
     }
 }
