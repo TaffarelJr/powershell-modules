@@ -6,7 +6,9 @@ function Get-NotStartedResult {
         Not exported. Started is false, ExitCode is 127, the shell's own
         "command not found", and the reason is the only output.
     .PARAMETER Reason
-        Why the command could not be started, one string for each line.
+        Why the command could not be started, one string for each line. Empty
+        and blank lines are dropped; when none is left the reason is "no
+        reason was given".
     .OUTPUTS
         The result as a hashtable with the same keys as
         ConvertTo-CommandLineResult returns, and Started false.
@@ -15,13 +17,20 @@ function Get-NotStartedResult {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowEmptyString()]
         [string[]]$Reason
     )
+
+    $lines = @($Reason | Where-Object { $_ -match '\S' })
+    if ($lines.Count -eq 0) {
+        $lines = @('no reason was given')
+    }
 
     return @{
         Started     = $false
         ExitCode    = 127
-        Output      = [string[]]$Reason
+        Output      = [string[]]$lines
         ErrorOutput = [string[]]@()
         TimedOut    = $false
     }

@@ -8,13 +8,14 @@ function Get-CommandLineFailureMessage {
         N)", followed on the lines below by everything the command printed,
         stdout and stderr. The command line is quoted so it can be pasted back
         into PowerShell. A command that could not be started at all reads
-        "ACTIVITY failed: could not run COMMAND (REASON)" instead.
+        "ACTIVITY failed: could not run COMMAND (REASON)" instead, REASON being
+        every line of the reason joined by a space.
 
         Every piece is hidden before it is joined, as Hide-CommandLineSecret
-        hides it. The activity, the command, each word of the command line and
-        each line the command printed are hidden on their own, so an @ in one
-        cannot hide another. A -Mask value that holds a line break is hidden in
-        the printed lines a line of it at a time.
+        hides it. The activity, the command, each word of the command line,
+        each line of a reason and each line the command printed are hidden on
+        their own, so an @ in one cannot hide another. A -Mask value that holds
+        a line break is hidden in the lines a line of it at a time.
     .PARAMETER Activity
         What was being attempted, as a phrase that reads before "failed".
     .PARAMETER Command
@@ -52,10 +53,12 @@ function Get-CommandLineFailureMessage {
     )
 
     $shownActivity = Hide-CommandLineSecret -Text $Activity -Mask $Mask
+    $linePieces = @($Mask) + @(@($Mask) -split '\r\n|\r|\n')
 
     if (-not $Result.Started) {
         $shownCommand = Hide-CommandLineSecret -Text $Command -Mask $Mask
-        $shownWhy = Hide-CommandLineSecret -Text $Result.Output[0] -Mask $Mask
+        $hidden = @($Result.Output | ForEach-Object { Hide-CommandLineSecret -Text $_ -Mask $linePieces })
+        $shownWhy = @($hidden | Where-Object { $_ }) -join ' '
         return "$shownActivity failed: could not run $shownCommand ($shownWhy)"
     }
 
@@ -68,7 +71,6 @@ function Get-CommandLineFailureMessage {
     $message = "$shownActivity failed: $call ($reason)"
 
     $lines = @(@($Result.Output) + @($Result.ErrorOutput))
-    $linePieces = @($Mask) + @(@($Mask) -split '\r\n|\r|\n')
     $printed = @($lines | Hide-MaskedValue -Mask $linePieces | Hide-UrlCredential)
     $detail = ($printed -join "`n").Trim()
     if ($detail) {
