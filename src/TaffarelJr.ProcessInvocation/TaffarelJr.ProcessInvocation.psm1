@@ -7,6 +7,7 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
     . $file.FullName
 }
 
+$script:CommandLineInterceptors = Initialize-CommandLineInterceptorRegistry
 $null = Get-FakeCommandTable
 
 Export-ModuleMember -Function @(

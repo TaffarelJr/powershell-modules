@@ -1,5 +1,3 @@
-using namespace System.Management.Automation
-
 function Assert-StopParsingArgument {
     <#
     .SYNOPSIS
@@ -11,16 +9,17 @@ function Assert-StopParsingArgument {
         quoted, so the program would run without the argument it was given.
         The call is refused instead. A PowerShell command gets the argument
         either way, so it is left alone.
-    .PARAMETER Command
-        The command that will really run, as Find-CommandLineTarget resolved it.
-        $null when nothing was found.
+    .PARAMETER Kind
+        What the command is, as Get-CommandLineKind says. A batch file is a
+        program too; Other is left alone.
     .PARAMETER Arguments
         The arguments it is about to get.
     #>
     [CmdletBinding()]
     param(
-        [AllowNull()]
-        [CommandInfo]$Command,
+        [Parameter(Mandatory)]
+        [ValidateSet('BatchFile', 'Other', 'Program')]
+        [string]$Kind,
 
         [AllowEmptyCollection()]
         [AllowEmptyString()]
@@ -28,7 +27,7 @@ function Assert-StopParsingArgument {
     )
 
     $position = [Array]::IndexOf($Arguments, '--%')
-    if ($position -ge 0 -and $Command -is [ApplicationInfo]) {
+    if ($position -ge 0 -and $Kind -ne 'Other') {
         throw "Argument $($position + 1) is '--%', which PowerShell drops" +
         " from a program's arguments through the call operator, even quoted." +
         ' Give -TimeoutSeconds or -Environment, which run the program' +
