@@ -8,7 +8,6 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
 }
 
 $script:CommandLineInterceptors = Initialize-CommandLineInterceptorRegistry
-$null = Get-FakeCommandTable
 
 Export-ModuleMember -Function @(
     'Hide-MaskedValue'

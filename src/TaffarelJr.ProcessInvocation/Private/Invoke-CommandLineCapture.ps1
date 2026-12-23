@@ -49,8 +49,6 @@ function Invoke-CommandLineCapture {
         before any command is looked for, whichever route the call would have
         taken (Find-CommandLineInterceptorAnswer). Its arguments are checked
         as for a real command, by its name alone, since none is looked for.
-        A command a test has faked in the table is answered the same way
-        (Get-FakeCommandLineResult).
     .PARAMETER Command
         The command to run. Through the call operator a PowerShell function or
         alias of the same name runs ahead of an executable, as it would typed at
@@ -125,25 +123,25 @@ function Invoke-CommandLineCapture {
         $location = $directory.Path
     }
 
-    $fake = @{
+    $requestFields = @{
         Command        = $Command
         Arguments      = $Arguments
         SeparateStderr = $SeparateStderr
     }
     if ($location) {
-        $fake.WorkingDirectory = $location
+        $requestFields.WorkingDirectory = $location
     }
 
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds') {
         if ($PSBoundParameters.ContainsKey($name)) {
-            $fake[$name] = $PSBoundParameters[$name]
+            $requestFields[$name] = $PSBoundParameters[$name]
         }
     }
 
     $isDirect = $Environment -or $TimeoutSeconds -gt 0
 
     if ($script:CommandLineInterceptors.Count -gt 0) {
-        $request = New-CommandLineRequest @fake
+        $request = New-CommandLineRequest @requestFields
         $answer = Find-CommandLineInterceptorAnswer -Request $request
         if ($null -ne $answer) {
             Assert-ArgumentsReachCommandUnchanged -Kind $request.Kind -Name $Command -Arguments $Arguments `
@@ -156,15 +154,6 @@ function Invoke-CommandLineCapture {
 
             return $intercepted
         }
-    }
-
-    $faked = Get-FakeCommandLineResult @fake
-    if ($null -ne $faked) {
-        if ($faked.Started) {
-            $global:LASTEXITCODE = $faked.ExitCode
-        }
-
-        return $faked
     }
 
     if ($location) {

@@ -15,7 +15,7 @@ $url = 'https://user:SENTINEL_PASSWORD_456@h.example/o/r'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ Output = "line with $secret" } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = "line with $secret" } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -Argument 'list' -Mask $secret
 }
 
@@ -35,7 +35,7 @@ Assert-Equal -Expected $true -Actual $result.Output[0].Contains('h.example/o/r')
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeEntry -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
+$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ ExitCode = 0 } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -Argument 'clone', $url, "--key=$secret" `
         -Mask $secret -StdIn 'SENTINEL_STDIN' -Environment @{ ZZ_VALUE = 'SENTINEL_ENV' } -Verbose 4>&1
 }

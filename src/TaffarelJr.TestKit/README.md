@@ -180,8 +180,13 @@ with both values written as compact JSON:
   A record has `Command`, `Arguments`, `StdIn`, `WorkingDirectory`,
   `Environment`, and `TimeoutSeconds`, each `$null` when the call did not give it,
   so a test of code that passes a secret in `Environment` uses a fake one.
-  The program is named by its file name without the extension and without regard
-  to case, and the fake is gone when the block ends, also when it throws.
+  The program is named by its file name, without regard to case
+  and without a final `.exe`, `.cmd`, `.bat`, or `.com`,
+  so `gh`, `GH.exe`, and a full path to it are one program,
+  and `python3.12` is not `python3.11`.
+  The newest fake of a program answers,
+  and the fake is gone when the block ends, also when it throws,
+  so a fake of the same program that was already in place answers again.
   As in `Get-WhatIfOutput`, the block runs with `$ErrorActionPreference`
   set to `Stop`, a variable it assigns is its own,
   and `-CaptureError` returns what it threw as `Error`.
@@ -213,11 +218,20 @@ with both values written as compact JSON:
   a call written `Module\Command` skips the fake,
   and another runspace, as in `ForEach-Object -Parallel`,
   calls the real command.
-- Faking a program refuses to run unless a loaded `TaffarelJr.ProcessInvocation`
-  can fake a command, and says which version is needed,
-  so an older one never lets the real program run.
+- Faking a program refuses to run when a copy of
+  `TaffarelJr.ProcessInvocation` loaded in the test's runspace
+  does not read the list of fakes,
+  and says which copy and which version is needed,
+  so a test is not left running the real program through an older one.
+  Every loaded copy is checked, one a module under test imported for itself too,
+  before the block and once more after it;
+  the second check fails the call, but cannot undo a program
+  the block already ran.
+  A copy that only another runspace loads,
+  such as one a `ForEach-Object -Parallel` worker imports, is not seen.
+  A fake is seen by every runspace that uses a copy that reads the list.
   The kit still requires no module:
-  what it shares with `TaffarelJr.ProcessInvocation` is a table in the process
+  what it shares with `TaffarelJr.ProcessInvocation` is a list in the process
   that module's README describes.
   A fake shows what the code sent, not whether the program accepts it,
   so a test that runs the real program is still what shows that.
