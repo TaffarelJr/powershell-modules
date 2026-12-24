@@ -19,7 +19,8 @@
         'Get-WarningOutput'
         'Get-WhatIfOutput'
         'Skip-TestRun'
-        'Use-FakeCommand'
+        'Use-FakeCommandLine'
+        'Use-FakePowerShellCommand'
         'Use-SplitLocation'
     )
     CmdletsToExport   = @()

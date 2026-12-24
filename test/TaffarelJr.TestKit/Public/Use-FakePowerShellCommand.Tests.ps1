@@ -33,7 +33,7 @@ $fixture = New-FakeModuleFixture
 try {
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Name x -Kind b }
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Name x -Kind b }
 
     # Assert
     Assert-Equal -Expected @('fake') -Actual $run.Output `
@@ -45,7 +45,7 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $null = Use-FakeCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Name x }
+    $null = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Name x }
     $after = Get-ZzGlobal -Name y
 
     # Assert
@@ -56,7 +56,7 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzGlobal -Body { } -ScriptBlock { (Get-Command Get-ZzGlobal).Definition }
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { } -ScriptBlock { (Get-Command Get-ZzGlobal).Definition }
     $kept = [AppDomain]::CurrentDomain.GetData('TaffarelJr.TestKit.' + $run.Output[0])
 
     # Assert
@@ -65,16 +65,16 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzGlobal -Body { param($Name, $Kind) "body:${Name}:${Kind}" } -ScriptBlock {
-        Get-ZzGlobal -Name x -Kind b
-    }
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal `
+        -Body { param($Name, $Kind) "body:${Name}:${Kind}" } `
+        -ScriptBlock { Get-ZzGlobal -Name x -Kind b }
 
     # Assert
     Assert-Equal -Expected @('body:x:b') -Actual $run.Output -Message 'The body is given the bound parameters'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzGlobal -Body { } -ScriptBlock { Get-ZzGlobal -Name x }
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { } -ScriptBlock { Get-ZzGlobal -Name x }
 
     # Assert
     Assert-Equal -Expected 0 -Actual $run.Output.Count -Message 'Without a body the fake writes nothing'
@@ -82,7 +82,15 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock {
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal -ScriptBlock { Get-ZzGlobal -Name x }
+
+    # Assert
+    Assert-Equal -Expected 0 -Actual $run.Output.Count -Message 'A name alone fakes the command with no body'
+    Assert-Equal -Expected 1 -Actual $run.Calls.Count -Message 'and still records the call'
+
+    #───────────────────────────────────────────────────────────────────────────
+    # Act
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock {
         1..3 | ForEach-Object { Get-ZzGlobal -Name "n$_" }
     }
 
@@ -92,7 +100,7 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzPipe -Body { 'fake' } -ScriptBlock { 'a', 'b' | Get-ZzPipe }
+    $run = Use-FakePowerShellCommand -Name Get-ZzPipe -Body { 'fake' } -ScriptBlock { 'a', 'b' | Get-ZzPipe }
 
     # Assert
     Assert-Equal -Expected @('a', 'b') -Actual @($run.Calls | ForEach-Object { $_['Name'] }) `
@@ -101,7 +109,7 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-Date -Body { [datetime]'2026-01-02' } -ScriptBlock { Get-Date }
+    $run = Use-FakePowerShellCommand -Name Get-Date -Body { [datetime]'2026-01-02' } -ScriptBlock { Get-Date }
     $kind = (Get-Command Get-Date).CommandType.ToString()
 
     # Assert
@@ -113,9 +121,9 @@ try {
     $script:seen = $null
 
     # Act
-    $null = Use-FakeCommand -Name Get-ZzGlobal -Body { $script:seen = 'the test''s own variable' } -ScriptBlock {
-        Get-ZzGlobal -Name x
-    }
+    $null = Use-FakePowerShellCommand -Name Get-ZzGlobal `
+        -Body { $script:seen = 'the test''s own variable' } `
+        -ScriptBlock { Get-ZzGlobal -Name x }
 
     # Assert
     Assert-Equal -Expected 'the test''s own variable' -Actual $script:seen `
@@ -125,7 +133,7 @@ try {
     # Act
     $thrown = $null
     try {
-        Use-FakeCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Nme x }
+        Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Nme x }
     }
     catch {
         $thrown = $_
@@ -140,7 +148,7 @@ try {
     # Act
     $thrown = $null
     try {
-        Use-FakeCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Name x -Kind c }
+        Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'fake' } -ScriptBlock { Get-ZzGlobal -Name x -Kind c }
     }
     catch {
         $thrown = $_
@@ -154,7 +162,7 @@ try {
     # Act
     $thrown = $null
     try {
-        Use-FakeCommand -Name Get-ZzGlobal -Body { throw 'body broke' } -ScriptBlock { Get-ZzGlobal -Name x }
+        Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { throw 'body broke' } -ScriptBlock { Get-ZzGlobal -Name x }
     }
     catch {
         $thrown = $_
@@ -167,7 +175,7 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzGlobal -Body { Write-Error 'body failed' } -CaptureError -ScriptBlock {
+    $run = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { Write-Error 'body failed' } -CaptureError -ScriptBlock {
         Get-ZzGlobal -Name x
     }
 
@@ -181,9 +189,9 @@ try {
     $before = & $fixture.Main { Get-Command Get-ZzThing }
 
     # Act
-    $run = Use-FakeCommand -Name Get-ZzThing -Module $fixture.Main -Body { param($Name) "fake:${Name}" } -ScriptBlock {
-        Get-ZzViaMain -Name x
-    }
+    $run = Use-FakePowerShellCommand -Name Get-ZzThing -Module $fixture.Main `
+        -Body { param($Name) "fake:${Name}" } `
+        -ScriptBlock { Get-ZzViaMain -Name x }
     $after = & $fixture.Main { Get-Command Get-ZzThing }
 
     # Assert
@@ -199,7 +207,7 @@ try {
     #───────────────────────────────────────────────────────────────────────────
     # Act
     $outside = $null
-    $run = Use-FakeCommand -Name Get-ZzThing -Module $fixture.Main -Body { 'fake' } -ScriptBlock {
+    $run = Use-FakePowerShellCommand -Name Get-ZzThing -Module $fixture.Main -Body { 'fake' } -ScriptBlock {
         $script:outside = Get-ZzThing -Name q
         Get-ZzViaMain -Name x
     }
@@ -211,7 +219,7 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzPrivate -Module $fixture.Main -Body { 'private-fake' } -ScriptBlock {
+    $run = Use-FakePowerShellCommand -Name Get-ZzPrivate -Module $fixture.Main -Body { 'private-fake' } -ScriptBlock {
         Get-ZzPrivateViaMain
     }
 
@@ -223,14 +231,15 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzThing -Module ZzMain -Body { 'fake' } -ScriptBlock { Get-ZzViaMain -Name x }
+    $run = Use-FakePowerShellCommand -Name Get-ZzThing -Module ZzMain -Body { 'fake' } `
+        -ScriptBlock { Get-ZzViaMain -Name x }
 
     # Assert
     Assert-Equal -Expected @('fake') -Actual $run.Output -Message 'The module can be given by name'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzThing -Body { 'global-fake' } -ScriptBlock { Get-ZzViaMain -Name x }
+    $run = Use-FakePowerShellCommand -Name Get-ZzThing -Body { 'global-fake' } -ScriptBlock { Get-ZzViaMain -Name x }
 
     # Assert
     Assert-Equal -Expected @('global-fake') -Actual $run.Output `
@@ -239,7 +248,8 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $run = Use-FakeCommand -Name Get-ZzThing -Module $fixture.Main -ScriptBlock { 'a', 'b' | Get-ZzEachViaMain }
+    $run = Use-FakePowerShellCommand -Name Get-ZzThing -Module $fixture.Main `
+        -ScriptBlock { 'a', 'b' | Get-ZzEachViaMain }
 
     # Assert
     Assert-Equal -Expected @('a', 'b') -Actual @($run.Calls | ForEach-Object { $_['Name'] }) `
@@ -247,8 +257,9 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
-    $outer = Use-FakeCommand -Name Get-ZzGlobal -Body { 'outer' } -ScriptBlock {
-        $inner = Use-FakeCommand -Name Get-ZzPipe -Body { 'inner' } -ScriptBlock { Get-ZzGlobal -Name x; Get-ZzPipe }
+    $outer = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'outer' } -ScriptBlock {
+        $inner = Use-FakePowerShellCommand -Name Get-ZzPipe -Body { 'inner' } `
+            -ScriptBlock { Get-ZzGlobal -Name x; Get-ZzPipe }
         $inner.Output
     }
 

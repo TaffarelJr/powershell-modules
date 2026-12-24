@@ -20,36 +20,38 @@ $module = $fixture.Main
 try {
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzNothing -Body { } -ScriptBlock { 1 } } `
+    Assert-Throws -ScriptBlock { Use-FakePowerShellCommand -Name Get-ZzNothing -Body { } -ScriptBlock { 1 } } `
         -MessageLike "*no PowerShell command named 'Get-ZzNothing'*" `
         -Message 'A command that does not exist is refused, naming it'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzPrivate -Body { } -ScriptBlock { 1 } } `
+    Assert-Throws -ScriptBlock { Use-FakePowerShellCommand -Name Get-ZzPrivate -Body { } -ScriptBlock { 1 } } `
         -MessageLike "*no PowerShell command named 'Get-ZzPrivate'*-Module*" `
         -Message 'A command that only a module sees is refused without -Module, naming the fix'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzNothing -Module $module -Body { } -ScriptBlock { 1 } } `
-        -MessageLike "*named 'Get-ZzNothing' in module 'ZzMain'*" `
+    Assert-Throws -ScriptBlock {
+        Use-FakePowerShellCommand -Name Get-ZzNothing -Module $module -Body { } -ScriptBlock { 1 }
+    } -MessageLike "*named 'Get-ZzNothing' in module 'ZzMain'*" `
         -Message 'A command the module does not see is refused, naming the module'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzGlobal -Module ZzNotLoaded -Body { } -ScriptBlock { 1 } } `
-        -MessageLike "*No module named 'ZzNotLoaded' is loaded*" `
+    Assert-Throws -ScriptBlock {
+        Use-FakePowerShellCommand -Name Get-ZzGlobal -Module ZzNotLoaded -Body { } -ScriptBlock { 1 }
+    } -MessageLike "*No module named 'ZzNotLoaded' is loaded*" `
         -Message 'A module that is not loaded is refused, naming it'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name 'ZzMain\Get-ZzViaMain' -Body { } -ScriptBlock { 1 } } `
+    Assert-Throws -ScriptBlock { Use-FakePowerShellCommand -Name 'ZzMain\Get-ZzViaMain' -Body { } -ScriptBlock { 1 } } `
         -MessageLike '*without its module*' -Message 'A name with a module in it is refused'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name 'Get-Zz*' -Body { } -ScriptBlock { 1 } } `
+    Assert-Throws -ScriptBlock { Use-FakePowerShellCommand -Name 'Get-Zz*' -Body { } -ScriptBlock { 1 } } `
         -MessageLike '*wildcard*' -Message 'A name with a wildcard is refused'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -58,7 +60,7 @@ try {
 
     # Act / Assert
     try {
-        Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzAlias -Body { } -ScriptBlock { 1 } } `
+        Assert-Throws -ScriptBlock { Use-FakePowerShellCommand -Name Get-ZzAlias -Body { } -ScriptBlock { 1 } } `
             -MessageLike "*alias*'Get-ZzGlobal'*" -Message 'An alias is refused, naming the command it points to'
     }
     finally {
@@ -67,16 +69,16 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name pwsh -Body { } -ScriptBlock { 1 } } `
-        -MessageLike '*not a PowerShell command*-Answer*' `
-        -Message 'A program is refused as a PowerShell command, naming -Answer'
+    Assert-Throws -ScriptBlock { Use-FakePowerShellCommand -Name pwsh -Body { } -ScriptBlock { 1 } } `
+        -MessageLike '*not a PowerShell command*Use-FakeCommandLine*' `
+        -Message 'A program is refused as a PowerShell command, naming Use-FakeCommandLine'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act
     $thrown = $null
-    $outer = Use-FakeCommand -Name Get-ZzGlobal -Body { 'outer' } -ScriptBlock {
+    $outer = Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'outer' } -ScriptBlock {
         try {
-            Use-FakeCommand -Name Get-ZzGlobal -Body { 'inner' } -ScriptBlock { 1 }
+            Use-FakePowerShellCommand -Name Get-ZzGlobal -Body { 'inner' } -ScriptBlock { 1 }
         }
         catch {
             $script:thrown = $_
@@ -90,22 +92,6 @@ try {
         -Message 'The same command faked twice at once is refused'
     Assert-Equal -Expected @('outer') -Actual $outer.Output -Message 'and the outer fake carries on'
     Assert-Equal -Expected 0 -Actual @(Get-FakeLeftover).Count -Message 'and nothing is left behind'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzGlobal -ScriptBlock { 1 } } `
-        -MessageLike "*'Get-ZzGlobal' is a PowerShell command*-Body*-Answer*" `
-        -Message 'A PowerShell command faked with neither -Body nor -Answer is refused, naming both'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzGlobal -Answer @{} -Body { } -ScriptBlock { 1 } } `
-        -MessageLike '*Parameter set cannot be resolved*' -Message '-Answer with -Body is refused'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Act / Assert
-    Assert-Throws -ScriptBlock { Use-FakeCommand -Name Get-ZzGlobal -Answer @{} -Module $module -ScriptBlock { 1 } } `
-        -MessageLike '*Parameter set cannot be resolved*' -Message '-Answer with -Module is refused'
 }
 finally {
     Remove-FakeModuleFixture -Fixture $fixture
