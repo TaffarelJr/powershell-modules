@@ -33,8 +33,8 @@ them under `test/<ModuleName>/`, and each module's README says what it does.
 - A module runs a program only through `TaffarelJr.ProcessInvocation`
   (`Invoke-CommandLine`, `Invoke-TolerantCommandLine`, or a tool's helper built
   on them), never with `&`, `Start-Process` or `[Process]::Start` (a detached
-  GUI launcher excepted), so a unit test fakes it with `Use-FakeCommand` and
-  runs no real tool.
+  GUI launcher excepted), so a unit test fakes it with `Use-FakeCommandLine`
+  and runs no real tool.
 - The published package is one `.psm1` built by `build/Build-Module.ps1`, so
   a function file never uses `$PSScriptRoot`. The `Draft Release` and
   `Publish Module` workflows release one module at a time, on the tag

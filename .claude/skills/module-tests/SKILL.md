@@ -149,16 +149,20 @@ never write Pester's `Describe` or `It`. Use `TaffarelJr.TestKit`:
 - A file that cannot run here ends `exit (Skip-TestRun -Reason '...')` before
   its first case. A file with no assertions fails; one whose checks do not go
   through the kit ends `exit (Complete-TestRun -AllowEmpty)`.
-- `Use-FakeCommand` fakes a command while a block runs, and takes the fake out
-  in a `finally`. `-Name gh -Answer @{ Output = '...'; ExitCode = 0 }` fakes a
-  program for code that runs it through ProcessInvocation: one answer for each
-  call, the last repeating, and `Calls` holds what the code sent.
-  `-Name Invoke-Tool -Module $module -Body { ... }` fakes a PowerShell command
-  in that module's scope, a private function or one it imported; the body
-  declares the parameters it uses with `param()`, and records what the module
-  passed into a `$script:` variable of the test's own. It is the one way to
-  fake a command here: a shim on `PATH`, or a local fixture that does the same
-  with `Set-Item function:script:`, is a duplicate.
+- `Use-FakeCommandLine` fakes every command line that code runs through
+  ProcessInvocation while a block runs, and takes the fake out in a `finally`.
+  `-Fake` is one dictionary for each command the test expects: `Command`,
+  matched whole and without regard to case, and any of `Output`,
+  `ErrorOutput`, `ExitCode`, `Started` and `TimedOut`. Several for one command
+  answer in order, the last repeating. A call no fake names is recorded and
+  fails as not started, naming the command. `Calls` holds what the code sent,
+  to any command. A block cannot be nested.
+  `Use-FakePowerShellCommand -Name Invoke-Tool -Module $module -Body { ... }`
+  fakes a PowerShell command in that module's scope, a private function or one
+  it imported; the body declares the parameters it uses with `param()`, and
+  records what the module passed into a `$script:` variable of the test's own.
+  These are the two ways to fake a command here: a shim on `PATH`, or a local
+  fixture that does the same with `Set-Item function:script:`, is a duplicate.
 - A block handed to `Assert-Throws`, `Get-HostOutput`, `Get-WarningOutput` or
   `Get-WhatIfOutput` runs with `$ErrorActionPreference` pinned to `Stop`, so a
   non-terminating error inside it counts as a throw (the first) or fails the
@@ -191,7 +195,7 @@ several things. The in-process forms that cover what children used to:
 ## Fakes and fixtures
 
 - Outside `*.Live` and `*.Contract` files, never the real tool, the real user
-  config or the real network. For `gh`, `Use-FakeCommand -Name gh -Answer ...`;
+  config or the real network. For `gh`, `Use-FakeCommandLine -Fake @(...)`;
   `Use-FakePollClock` (with `-Module <module>`) makes waits instant. For `git`,
   throwaway repositories from
   `GitTestHelper.ps1`, which pins `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`,
