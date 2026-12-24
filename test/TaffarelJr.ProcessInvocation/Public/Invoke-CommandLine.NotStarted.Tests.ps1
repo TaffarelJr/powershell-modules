@@ -19,7 +19,7 @@ $tryCall = {
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Started = $false; Output = "first reason`nsecond reason" } `
+$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = "first reason`nsecond reason" } } `
     -ScriptBlock $tryCall
 
 # Assert
@@ -28,7 +28,7 @@ Assert-Equal -Expected 'Probing failed: could not run zz-tool (first reason seco
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Started = $false; Output = "first reason`n`nsecond reason" } `
+$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = "first reason`n`nsecond reason" } } `
     -ScriptBlock $tryCall
 
 # Assert

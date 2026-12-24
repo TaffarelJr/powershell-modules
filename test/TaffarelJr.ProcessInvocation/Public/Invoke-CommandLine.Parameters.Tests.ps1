@@ -29,40 +29,42 @@ Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'zz
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-CommandLine -Activity 'Probing' -Command 'zz-tool' -Arguments 'list', 'all'
 }
 
 # Assert
-Assert-Equal -Expected @('list', 'all') -Actual $run.Calls[0].Arguments -Message '-Arguments is an alias of -Argument'
+Assert-Equal -Expected @('list', 'all') -Actual $run.Requests[0].Arguments `
+    -Message '-Arguments is an alias of -Argument'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-CommandLine 'zz-tool' @('list', 'all') -Activity 'Probing'
 }
 
 # Assert
-Assert-Equal -Expected 'zz-tool' -Actual $run.Calls[0].Command -Message 'The command is the first positional parameter'
-Assert-Equal -Expected @('list', 'all') -Actual $run.Calls[0].Arguments -Message 'and the arguments are the second'
+Assert-Equal -Expected 'zz-tool' -Actual $run.Requests[0].Command `
+    -Message 'The command is the first positional parameter'
+Assert-Equal -Expected @('list', 'all') -Actual $run.Requests[0].Arguments -Message 'and the arguments are the second'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-CommandLine -Activity 'Probing' -Command 'zz-tool' -Argument $null
 }
 
 # Assert
-Assert-Equal -Expected @() -Actual $run.Calls[0].Arguments -Message '$null for -Argument means no arguments'
+Assert-Equal -Expected @() -Actual $run.Requests[0].Arguments -Message '$null for -Argument means no arguments'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-CommandLine -Activity 'Probing' -Command 'zz-tool' -Argument @('a', '', 'b')
 }
 
 # Assert
-Assert-Equal -Expected @('a', '', 'b') -Actual $run.Calls[0].Arguments -Message 'An empty string is a legal argument'
+Assert-Equal -Expected @('a', '', 'b') -Actual $run.Requests[0].Arguments -Message 'An empty string is a legal argument'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
@@ -73,21 +75,21 @@ Assert-Throws -ScriptBlock { Invoke-TolerantCommandLine -Command 'zz-tool' -Time
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-TolerantCommandLine 'zz-tool' @('list', 'all')
 }
 
 # Assert
-Assert-Equal -Expected @('list', 'all') -Actual $run.Calls[0].Arguments `
+Assert-Equal -Expected @('list', 'all') -Actual $run.Requests[0].Arguments `
     -Message 'Invoke-TolerantCommandLine takes the arguments as its second positional parameter'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer @{ Output = 'ok' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -Arguments 'list'
 }
 
 # Assert
-Assert-Equal -Expected @('list') -Actual $run.Calls[0].Arguments -Message 'and -Arguments is an alias of -Argument'
+Assert-Equal -Expected @('list') -Actual $run.Requests[0].Arguments -Message 'and -Arguments is an alias of -Argument'
 
 exit (Complete-TestRun)

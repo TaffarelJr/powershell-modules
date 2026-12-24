@@ -4,16 +4,15 @@ using namespace System.Diagnostics.CodeAnalysis
 function New-CommandLineRequest {
     <#
     .SYNOPSIS
-        Returns the request an interceptor is asked to answer: the call as the
-        caller made it.
+        Returns the request a fake is asked to answer: the call as the caller
+        made it.
     .DESCRIPTION
-        Not exported. What an interceptor reads is a copy, so changing it
-        changes nothing for the call or the caller: Command (as the caller gave
-        it), Arguments, StdIn, WorkingDirectory (resolved, in full),
-        Environment (a copy of what the call set), TimeoutSeconds, each $null
-        when the call did not give it; SeparateStderr, true or false; and Kind,
-        as Get-CommandLineKind judges the command by its name. -Mask is not part
-        of it, because a mask is a secret.
+        Not exported. What a fake reads is a copy, so changing it changes
+        nothing for the call or the caller: Command (as the caller gave it),
+        Arguments, StdIn, WorkingDirectory (resolved, in full), Environment (a
+        copy of what the call set), TimeoutSeconds, each $null when the call
+        did not give it; and SeparateStderr, true or false. -Mask is not part of
+        it, because a mask is a secret.
     .PARAMETER Command
         The command as the caller gave it.
     .PARAMETER Arguments
@@ -64,7 +63,6 @@ function New-CommandLineRequest {
         Environment      = $null
         TimeoutSeconds   = $null
         SeparateStderr   = [bool]$SeparateStderr
-        Kind             = Get-CommandLineKind -Name $Command
     }
 
     if ($PSBoundParameters.ContainsKey('StdIn')) {

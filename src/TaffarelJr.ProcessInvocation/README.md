@@ -193,34 +193,28 @@ A message that can hold either goes through both.
   What goes to `-StdIn` is never shown.
   A caller's own `-Verbose`, or its `$VerbosePreference`,
   reaches the call even from another module.
-- A test can let an object answer a call, so that nothing runs.
-  The module keeps a process-wide list of such objects, newest first,
-  for a test kit to fill.
-  The slot the list is in is named by
-  `PrivateData.CommandLineInterceptorSlot` in the module's manifest,
-  and it holds a `System.Collections.Generic.LinkedList[object]`.
-  Whoever adds or removes an object locks the list itself,
-  and a call takes a copy under that lock before it asks anyone.
-  An object has a `Respond` method that takes the request
-  and returns an answer, or `$null` to let the next object try.
-  A call nobody answers goes on as usual.
+- A test can put a fake in the module's way,
+  so that every call is answered and nothing runs.
+  The fake is an object in a process-wide slot,
+  so every runspace that imports the module sees it,
+  the workers that code under test starts included.
+  The manifest names the slot in `PrivateData.CommandLineFakeSlot`.
+  While the slot holds an object,
+  each call goes to its `Respond` method, whatever the command,
+  and what that returns is the call's result.
   An exception `Respond` throws reaches the caller as it is,
   not as a command that could not be started.
   A request has `Command` as the caller gave it, `Arguments`, `StdIn`,
   `WorkingDirectory` in full, `Environment`, and `TimeoutSeconds`,
   each `$null` when the call did not give it;
-  `SeparateStderr`, true or false;
-  and `Kind`, `BatchFile`, `Program`, or `Other`.
+  and `SeparateStderr`, true or false.
   It is a copy, and never holds `-Mask`, because a mask is a secret.
-  Nothing is looked for, so `Kind` is judged by the name alone:
-  a name ending in `.cmd` or `.bat` is a batch file on Windows,
-  and any other is a program.
   An answer is a dictionary of any kind,
   its keys matched without regard to case,
   with `Output`, `ErrorOutput`, `ExitCode`, `Started`, and `TimedOut`,
   each optional, and an empty one is a success that printed nothing.
   A text is split into lines as a process's is.
-  An answer that is not a dictionary is refused,
+  An answer that is not a dictionary, `$null` included, is refused,
   and so is one that says `TimedOut` for a call that gave no `-TimeoutSeconds`,
   which a real call cannot do.
   The reason of a command that did not start is shown
@@ -228,9 +222,12 @@ A message that can hold either goes through both.
   The checks that come before a command is looked for still run:
   an `-Environment` name that cannot be a variable's,
   a `-WorkingDirectory` that does not exist, and the verbose line.
-  The checks that depend on what the command is run after it has answered,
-  by `Kind`: a batch file's arguments, and `--%` for a program,
-  so a call that breaks one is refused after the object was asked.
+  So do the checks on the arguments, judged by the name alone,
+  since nothing is looked for:
+  a name ending in `.cmd` or `.bat` is a batch file on Windows,
+  whose arguments cmd.exe would act on are refused,
+  and any other name is a program, which is refused `--%` through the call operator.
+  A call that breaks one is refused before the fake is asked.
   A request's `Environment` holds the values the call gave,
   so a test that answers a call uses fake values.
 - `Hide-UrlCredential` errs toward hiding too much:
@@ -255,7 +252,7 @@ or runs in a working directory that does not exist,
 and returns no output for a call that failed.
 The other failures of the module's own are a `SecureString` given as `-Mask`,
 a `-WorkingDirectory` on a provider other than the file system,
-an answer from an interceptor that a real call cannot give,
+an answer from a fake that a real call cannot give,
 an `-Environment` name that cannot be a variable's,
 an argument a batch file cannot be trusted with,
 and a `--%` argument given to a program.

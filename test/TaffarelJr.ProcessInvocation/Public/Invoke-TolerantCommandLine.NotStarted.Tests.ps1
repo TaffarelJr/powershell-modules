@@ -14,7 +14,7 @@ Import-Module $modulePath
 $answer = @{ Started = $false; Output = "first reason`n`nsecond reason" }
 
 # Act
-$run = Use-InterceptedProgram -Name 'zz-tool' -Answer $answer -ScriptBlock {
+$run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 $result = $run.Output[0]

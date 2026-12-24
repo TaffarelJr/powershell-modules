@@ -17,7 +17,7 @@ $convert = {
         SeparateStderr = $Separate
         TimeoutSeconds = $Timeout
     }
-    ConvertTo-CommandLineResultFromInterceptorAnswer -Request $request -Answer $Answer
+    ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $Answer
 }
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ Assert-Equal -Expected 2 -Actual $result.ExitCode -Message 'and keeps its exit c
 #───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
 Assert-Throws -ScriptBlock { & $module $convert @{ TimedOut = $true } } `
-    -MessageLike '*answered TimedOut for a call that gave no -TimeoutSeconds*' `
+    -MessageLike '*A fake answered TimedOut for a call that gave no -TimeoutSeconds*' `
     -Message 'A timeout for a call that allowed none is refused, as a real call cannot have one'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -198,7 +198,7 @@ foreach ($row in $rows) {
 
     # Act / Assert
     Assert-Throws -ScriptBlock { & $module $convert $row.Answer } `
-        -MessageLike "*must answer with a dictionary, or with `$null to decline, not with $type.*" `
+        -MessageLike "*A fake must answer with a dictionary, not with $type.*" `
         -Message "An answer that is $($row.Name) is refused, with its type named"
 }
 

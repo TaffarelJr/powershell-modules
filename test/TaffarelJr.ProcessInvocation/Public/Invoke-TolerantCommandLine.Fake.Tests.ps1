@@ -14,7 +14,7 @@ Import-Module $modulePath
 $answer = @{ ExitCode = 2; ErrorOutput = 'e'; Output = 'o' }
 
 # Act
-$run = Use-CommandLineInterceptor -Respond { $answer } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -Argument 'pr', 'list'
 }
 $result = $run.Output[0]
@@ -27,11 +27,11 @@ Assert-Equal -Expected @() -Actual $result.ErrorOutput -Message 'and nothing apa
 Assert-Equal -Expected $false -Actual $result.TimedOut -Message 'and no timeout'
 Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0, as for a tolerated failure'
 Assert-Equal -Expected @('pr', 'list') -Actual $run.Requests[0].Arguments `
-    -Message 'and the interceptor was given the arguments'
+    -Message 'and the fake was given the arguments'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ ErrorOutput = 'e'; Output = 'o' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ ErrorOutput = 'e'; Output = 'o' } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -SeparateStderr
 }
 $result = $run.Output[0]
@@ -39,11 +39,11 @@ $result = $run.Output[0]
 # Assert
 Assert-Equal -Expected @('o') -Actual $result.Output -Message 'With -SeparateStderr stdout is on its own'
 Assert-Equal -Expected @('e') -Actual $result.ErrorOutput -Message 'and stderr is on its own'
-Assert-Equal -Expected $true -Actual $run.Requests[0].SeparateStderr -Message 'and the interceptor was told'
+Assert-Equal -Expected $true -Actual $run.Requests[0].SeparateStderr -Message 'and the fake was told'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 $result = $run.Output[0]
@@ -57,7 +57,7 @@ Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCOD
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Started = $false; Output = "first`n`nsecond" } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = "first`n`nsecond" } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 
@@ -67,7 +67,7 @@ Assert-Equal -Expected @('first', 'second') -Actual $run.Output[0].Output `
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Started = $false } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 
@@ -80,7 +80,7 @@ Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path t
 $reason = "one https://u1:SENTINEL_SECRET_123@h.example/a`ntwo https://u2:SENTINEL_SECRET_456@h.example/b"
 
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Started = $false; Output = $reason } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = $reason } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 
@@ -90,7 +90,7 @@ Assert-Equal -Expected @('one https://***@h.example/a', 'two https://***@h.examp
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Output = 'partial'; TimedOut = $true } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'partial'; TimedOut = $true } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool' -TimeoutSeconds 5
 }
 $result = $run.Output[0]
@@ -99,39 +99,37 @@ $result = $run.Output[0]
 Assert-Equal -Expected $true -Actual $result.TimedOut -Message 'An answer that timed out is reported as one'
 Assert-Equal -Expected 124 -Actual $result.ExitCode -Message 'with exit code 124'
 Assert-Equal -Expected @('partial') -Actual $result.Output -Message 'and what was printed before it'
-Assert-Equal -Expected 5 -Actual $run.Requests[0].TimeoutSeconds -Message 'and the interceptor was given the timeout'
+Assert-Equal -Expected 5 -Actual $run.Requests[0].TimeoutSeconds -Message 'and the fake was given the timeout'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
 Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { @{ TimedOut = $true } } -ScriptBlock {
+    Use-FakeInSlot -Respond { @{ TimedOut = $true } } -ScriptBlock {
         Invoke-TolerantCommandLine -Command 'zz-tool'
     }
 } -MessageLike '*gave no -TimeoutSeconds*' -Message 'A timeout for a call that allowed none is refused, not reported'
 
 #───────────────────────────────────────────────────────────────────────────────
-# Act
-$run = Use-CommandLineInterceptor -Respond { $null } -ScriptBlock {
-    Invoke-TolerantCommandLine -Command 'zz-no-such-tool' -Argument 'x'
-}
-
-# Assert
-Assert-Equal -Expected 1 -Actual $run.Requests.Count -Message 'An interceptor that declines is asked'
-Assert-Equal -Expected $false -Actual $run.Output[0].Started `
-    -Message 'and the call goes on as a real call, which finds no such command'
-
-#───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
 Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { throw 'SENTINEL_FAILURE' } -ScriptBlock {
+    Use-FakeInSlot -Respond { $null } -ScriptBlock {
         Invoke-TolerantCommandLine -Command 'zz-tool'
     }
-} -MessageLike '*SENTINEL_FAILURE*' -Message 'An exception an interceptor throws reaches the caller, tolerant or not'
+} -MessageLike '*must answer with a dictionary, not with nothing*' `
+    -Message 'An answer of nothing is refused, not reported, since a fake cannot decline'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
 Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { 'text' } -ScriptBlock {
+    Use-FakeInSlot -Respond { throw 'SENTINEL_FAILURE' } -ScriptBlock {
+        Invoke-TolerantCommandLine -Command 'zz-tool'
+    }
+} -MessageLike '*SENTINEL_FAILURE*' -Message 'An exception a fake throws reaches the caller, tolerant or not'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act / Assert
+Assert-Throws -ScriptBlock {
+    Use-FakeInSlot -Respond { 'text' } -ScriptBlock {
         Invoke-TolerantCommandLine -Command 'zz-tool'
     }
 } -MessageLike '*must answer with a dictionary*' -Message 'An answer that is not a dictionary is refused, not reported'
@@ -142,7 +140,7 @@ $stopParsing = '--%'
 
 # Act / Assert
 Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+    Use-FakeInSlot -Respond { @{} } -ScriptBlock {
         Invoke-TolerantCommandLine -Command 'zz-tool' -Argument $stopParsing
     }
 } -MessageLike "*Argument 1 is '--%'*" -Message 'A program given --% through the call operator is refused, not reported'

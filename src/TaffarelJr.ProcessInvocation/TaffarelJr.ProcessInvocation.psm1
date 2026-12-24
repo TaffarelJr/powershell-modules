@@ -7,7 +7,7 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
     . $file.FullName
 }
 
-$script:CommandLineInterceptors = Initialize-CommandLineInterceptorRegistry
+$script:CommandLineFakeSlot = $ExecutionContext.SessionState.Module.PrivateData['CommandLineFakeSlot']
 
 Export-ModuleMember -Function @(
     'Hide-MaskedValue'

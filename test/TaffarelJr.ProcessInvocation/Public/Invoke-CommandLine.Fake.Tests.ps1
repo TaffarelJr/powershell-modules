@@ -13,7 +13,7 @@ $here = [System.IO.Path]::GetTempPath()
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Output = "one`ntwo" } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = "one`ntwo" } } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool' -Argument 'list' -Activity 'Listing'
 }
 
@@ -24,7 +24,7 @@ Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCOD
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ ExitCode = 3; Output = 'HTTP 404: Not Found' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ ExitCode = 3; Output = 'HTTP 404: Not Found' } } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Argument 'repo', 'view' -Activity 'Reading the repository'
     }
@@ -41,7 +41,7 @@ Assert-Equal -Expected 3 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCOD
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Running it'
     }
@@ -53,10 +53,11 @@ $run = Use-CommandLineInterceptor -Respond { @{ Started = $false; Output = 'gone
 # Assert
 Assert-Equal -Expected 'Running it failed: could not run zz-tool (gone)' -Actual $run.Output[0] `
     -Message 'An answer that says the command did not start throws the not-started message'
+Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0, as there was no exit code'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ TimedOut = $true } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ TimedOut = $true } } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Waiting' -TimeoutSeconds 7
     }
@@ -75,7 +76,7 @@ Assert-Equal -Expected 124 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITC
 $environment = @{ ZZ_ONE = 'sentinel' }
 
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     $call = @{
         Activity         = 'Probing'
         Argument         = 'api', 'a b'
@@ -91,7 +92,7 @@ $run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
 $request = $run.Requests[0]
 
 # Assert
-Assert-Equal -Expected 1 -Actual $run.Requests.Count -Message 'An interceptor is asked once for a call'
+Assert-Equal -Expected 1 -Actual $run.Requests.Count -Message 'A fake is asked once for a call'
 Assert-Equal -Expected 'zz-tool' -Actual $request.Command -Message 'and is given the command as the caller wrote it'
 Assert-Equal -Expected @('api', 'a b') -Actual $request.Arguments -Message 'and its arguments'
 Assert-Equal -Expected 'body' -Actual $request.StdIn -Message 'and its stdin'
@@ -100,11 +101,25 @@ Assert-Equal -Expected (Convert-Path -LiteralPath $here) -Actual $request.Workin
 Assert-Equal -Expected 'sentinel' -Actual $request.Environment['ZZ_ONE'] -Message 'and its environment'
 Assert-Equal -Expected 30 -Actual $request.TimeoutSeconds -Message 'and its timeout'
 Assert-Equal -Expected $true -Actual $request.SeparateStderr -Message 'and whether stderr is kept apart'
-Assert-Equal -Expected 'Program' -Actual $request.Kind -Message 'and what kind of command the name says it is'
+Assert-Equal -Expected $null -Actual $request.PSObject.Properties['Kind'] `
+    -Message 'and nothing about what kind of command it is, which no fake looked for'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+$run = Use-SplitLocation -Location $here -ProcessDirectory $PSScriptRoot -ScriptBlock {
+    Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+        Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -WorkingDirectory '.'
+    }
+}
+
+# Assert
+Assert-Equal -Expected ([System.IO.Path]::TrimEndingDirectorySeparator($here)) `
+    -Actual $run.Requests[0].WorkingDirectory `
+    -Message 'A relative working directory reaches the fake resolved against PowerShell''s location'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing'
 }
 $request = $run.Requests[0]
@@ -120,7 +135,7 @@ Assert-Equal -Expected $false -Actual $request.SeparateStderr -Message 'and stde
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -Mask 'SENTINEL_SECRET_123'
 }
 
@@ -130,9 +145,9 @@ Assert-Equal -Expected $null -Actual $run.Requests[0].PSObject.Properties['Mask'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { $null } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { $null } -ScriptBlock {
     try {
-        Invoke-CommandLine -Command 'zz-no-such-tool' -Activity 'Looking'
+        Invoke-CommandLine -Command 'zz-tool' -Activity 'Asking'
     }
     catch {
         $_.Exception.Message
@@ -140,13 +155,13 @@ $run = Use-CommandLineInterceptor -Respond { $null } -ScriptBlock {
 }
 
 # Assert
-Assert-Equal -Expected 1 -Actual $run.Requests.Count -Message 'An interceptor that declines is asked'
-Assert-That -Condition ($run.Output[0] -like 'Looking failed: could not run zz-no-such-tool (*') `
-    -Message 'and the call goes on as a real call, which finds no such command'
+Assert-Equal -Expected 1 -Actual $run.Requests.Count -Message 'A fake that answers nothing is asked'
+Assert-That -Condition ($run.Output[0] -like '*must answer with a dictionary, not with nothing*') `
+    -Message 'and the call is refused, since a fake cannot decline: it runs nothing either way'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { throw 'SENTINEL_FAILURE' } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { throw 'SENTINEL_FAILURE' } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Asking'
     }
@@ -157,14 +172,14 @@ $run = Use-CommandLineInterceptor -Respond { throw 'SENTINEL_FAILURE' } -ScriptB
 
 # Assert
 Assert-That -Condition ($run.Output[0] -like '*SENTINEL_FAILURE*') `
-    -Message 'An exception an interceptor throws reaches the caller'
+    -Message 'An exception a fake throws reaches the caller'
 Assert-That -Condition ($run.Output[0] -notlike '*could not run*') `
     -Message 'and is not reported as a command that could not start'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
 Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { 'text' } -ScriptBlock {
+    Use-FakeInSlot -Respond { 'text' } -ScriptBlock {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Asking'
     }
 } -MessageLike '*must answer with a dictionary*' -Message 'An answer that is not a dictionary is refused'
@@ -172,7 +187,7 @@ Assert-Throws -ScriptBlock {
 #───────────────────────────────────────────────────────────────────────────────
 # Act / Assert
 Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { @{ TimedOut = $true } } -ScriptBlock {
+    Use-FakeInSlot -Respond { @{ TimedOut = $true } } -ScriptBlock {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Asking'
     }
 } -MessageLike '*gave no -TimeoutSeconds*' `
@@ -183,7 +198,7 @@ Assert-Throws -ScriptBlock {
 $answer = @{ Started = $false; Output = 'no route to https://u:SENTINEL_SECRET_123@h.example/o/r' }
 
 # Act
-$run = Use-CommandLineInterceptor -Respond { $answer } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Running it'
     }
@@ -198,7 +213,7 @@ Assert-Equal -Expected 'Running it failed: could not run zz-tool (no route to ht
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Output = 'o' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'o' } } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool' -Argument 'one', 'two' -Activity 'Probing' -Verbose 4>&1
 }
 $verbose = @($run.Output | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] })
@@ -212,7 +227,7 @@ Assert-That -Condition ($verbose[0].Message -like 'Running: zz-tool one two*') -
 $missing = Join-Path $here "zz-missing-$([guid]::NewGuid().ToString('N'))"
 
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -WorkingDirectory $missing
     }
@@ -224,11 +239,11 @@ $run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-That -Condition ($run.Output[0] -like 'Probing failed: could not run zz-tool (Working directory not found:*') `
     -Message 'A working directory that does not exist is reported'
-Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and no interceptor is asked'
+Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -Environment @{ 'A=B' = 'x' }
     }
@@ -240,19 +255,26 @@ $run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-That -Condition ($run.Output[0] -like '*Environment*') `
     -Message 'An environment name that cannot be a variable''s is refused'
-Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and no interceptor is asked'
+Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
 $stopParsing = '--%'
 
-# Act / Assert
-Assert-Throws -ScriptBlock {
-    Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+# Act
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+    try {
         Invoke-CommandLine -Command 'zz-tool' -Argument $stopParsing -Activity 'Probing'
     }
-} -MessageLike "*Argument 1 is '--%'*" `
+    catch {
+        $_.Exception.Message
+    }
+}
+
+# Assert
+Assert-That -Condition ($run.Output[0] -like "*Argument 1 is '--%'*") `
     -Message 'A program given --% through the call operator is refused, as for a real one'
+Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
 #───────────────────────────────────────────────────────────────────────────────
 $calls = @(
@@ -262,7 +284,7 @@ $calls = @(
 foreach ($row in $calls) {
     # Act
     $extra = $row.Extra
-    $run = Use-CommandLineInterceptor -Respond { @{ Output = 'ok' } } -ScriptBlock {
+    $run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
         Invoke-CommandLine -Command 'zz-tool' -Argument $stopParsing -Activity 'Probing' @extra
     }
 
@@ -273,7 +295,7 @@ foreach ($row in $calls) {
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool' -Argument 'a&b', '%PATH%', '"' -Activity 'Probing'
 }
 
@@ -282,10 +304,37 @@ Assert-Equal -Expected @() -Actual $run.Output `
     -Message 'A program that is not a batch file is given cmd.exe''s characters as they are'
 
 #───────────────────────────────────────────────────────────────────────────────
+# Act / Assert
+Assert-Equal -Expected 'TaffarelJr.ProcessInvocation.CommandLineFake.v1' `
+    -Actual $module.PrivateData['CommandLineFakeSlot'] `
+    -Message 'The manifest names the slot that TaffarelJr.TestKit puts its fake in'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Arrange
+$slot = $module.PrivateData['CommandLineFakeSlot']
+
 # Act
-$count = & $module { $script:CommandLineInterceptors.Count }
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock { [AppDomain]::CurrentDomain.GetData($slot) }
+$after = [AppDomain]::CurrentDomain.GetData($slot)
 
 # Assert
-Assert-Equal -Expected 0 -Actual $count -Message 'Registering an interceptor for a block leaves none behind'
+Assert-That -Condition ($null -ne $run.Output[0]) -Message 'The slot holds the fake while the block runs'
+Assert-Equal -Expected $null -Actual $after -Message 'and nothing once the block ends'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act / Assert
+Assert-Throws -ScriptBlock {
+    Use-FakeInSlot -Respond { @{} } -ScriptBlock { throw 'SENTINEL_FAILURE' }
+} -MessageLike '*SENTINEL_FAILURE*' -Message 'A block that throws ends the call with its error'
+Assert-Equal -Expected $null -Actual ([AppDomain]::CurrentDomain.GetData($slot)) `
+    -Message 'and still takes the fake out'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act
+$result = Invoke-TolerantCommandLine -Command 'zz-no-such-tool' -Argument 'x'
+
+# Assert
+Assert-Equal -Expected $false -Actual $result.Started `
+    -Message 'With no fake in place a call runs as usual, and finds no such command'
 
 exit (Complete-TestRun)

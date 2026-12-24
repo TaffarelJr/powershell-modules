@@ -16,13 +16,12 @@ Import-Module $modulePath
 #───────────────────────────────────────────────────────────────────────────────
 $names = @('zz-tool.BAT', 'zz-tool.cmd', 'zz-tool.cmd ', 'zz-tool.cmd.')
 foreach ($name in $names) {
-    # Act
-    $run = Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
-        Invoke-CommandLine -Command $name -Argument 'plain' -Activity 'Probing'
-    }
-
-    # Assert
-    Assert-Equal -Expected 'BatchFile' -Actual $run.Requests[0].Kind -Message "The name '$name' is a batch file"
+    # Act / Assert
+    Assert-Throws -ScriptBlock {
+        Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+            Invoke-CommandLine -Command $name -Argument 'a&b' -Activity 'Probing'
+        }
+    } -MessageLike '*Argument 1 for the batch file*' -Message "The name '$name' is a batch file"
 }
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -30,7 +29,7 @@ $characters = @('"', '%', '&', '<', '>', '^', '|')
 foreach ($character in $characters) {
     # Act / Assert
     Assert-Throws -ScriptBlock {
-        Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+        Use-FakeInSlot -Respond { @{} } -ScriptBlock {
             Invoke-CommandLine -Command 'zz-tool.cmd' -Argument "a${character}b" -Activity 'Probing'
         }
     } -MessageLike "Argument 1 for the batch file 'zz-tool.cmd' holds one of*" `
@@ -46,7 +45,7 @@ foreach ($row in $extras) {
     # Act / Assert
     $extra = $row.Extra
     Assert-Throws -ScriptBlock {
-        Use-CommandLineInterceptor -Respond { @{} } -ScriptBlock {
+        Use-FakeInSlot -Respond { @{} } -ScriptBlock {
             Invoke-CommandLine -Command 'zz-tool.cmd' -Argument 'a&b' -Activity 'Probing' @extra
         }
     } -MessageLike '*Argument 1 for the batch file*' `
@@ -55,7 +54,7 @@ foreach ($row in $extras) {
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Output = 'ok' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool.cmd' -Argument 'plain', 'two words' -Activity 'Probing'
 }
 
@@ -65,12 +64,12 @@ Assert-Equal -Expected @('ok') -Actual $run.Output `
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-CommandLineInterceptor -Respond { @{ Output = 'ok' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
     Invoke-CommandLine -Command 'zz-tool.exe' -Argument 'a&b', '%PATH%' -Activity 'Probing'
 }
 
 # Assert
-Assert-Equal -Expected 'Program' -Actual $run.Requests[0].Kind -Message 'A name ending in .exe is a program'
-Assert-Equal -Expected @('ok') -Actual $run.Output -Message 'and is given cmd.exe''s characters as they are'
+Assert-Equal -Expected @('ok') -Actual $run.Output `
+    -Message 'A name ending in .exe is given cmd.exe''s characters as they are'
 
 exit (Complete-TestRun)

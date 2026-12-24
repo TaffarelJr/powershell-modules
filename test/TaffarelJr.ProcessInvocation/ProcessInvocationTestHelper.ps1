@@ -1,6 +1,5 @@
 using namespace System.Collections.Generic
 using namespace System.IO
-using namespace System.Threading
 
 function New-ChildScriptFolder {
     <#
@@ -69,16 +68,15 @@ function Get-ChildArgument {
     return @('-NoProfile', '-NonInteractive', '-File', $Script) + $Argument
 }
 
-function Use-CommandLineInterceptor {
+function Use-FakeInSlot {
     <#
     .SYNOPSIS
-        Registers an interceptor while a block runs, then returns the requests
+        Puts a fake in the slot while a block runs, then returns the requests
         it was asked about and what the block wrote.
     .DESCRIPTION
-        The interceptor is an object whose Respond method records the request
-        and runs -Respond with it; what -Respond writes is the answer, and
-        writing nothing declines. It is registered as the newest interceptor and
-        removed in a finally, so a nested call is asked before an enclosing one.
+        The fake is an object whose Respond method records the request and
+        runs -Respond with it; what -Respond writes is the answer. It sits in
+        the slot the manifest names, and is taken out again in a finally.
     .PARAMETER Respond
         Runs for each request, with the request as its argument.
     .PARAMETER ScriptBlock
@@ -94,7 +92,7 @@ function Use-CommandLineInterceptor {
     )
 
     $module = Get-Module -Name TaffarelJr.ProcessInvocation
-    $registry = [AppDomain]::CurrentDomain.GetData($module.PrivateData['CommandLineInterceptorSlot'])
+    $slot = $module.PrivateData['CommandLineFakeSlot']
     $requests = [List[object]]::new()
     $answerer = $Respond
     $handler = {
@@ -102,92 +100,19 @@ function Use-CommandLineInterceptor {
         $requests.Add($request)
         & $answerer $request
     }.GetNewClosure()
-    $interceptor = [PSCustomObject]@{}
-    $interceptor | Add-Member -MemberType ScriptMethod -Name Respond -Value $handler
-    [Monitor]::Enter($registry)
-    try {
-        $node = $registry.AddFirst($interceptor)
-    }
-    finally {
-        [Monitor]::Exit($registry)
-    }
+    $fake = [PSCustomObject]@{}
+    $fake | Add-Member -MemberType ScriptMethod -Name Respond -Value $handler
 
+    [AppDomain]::CurrentDomain.SetData($slot, $fake)
     try {
         $output = @(& $ScriptBlock)
     }
     finally {
-        [Monitor]::Enter($registry)
-        try {
-            $registry.Remove([LinkedListNode[object]]$node)
-        }
-        finally {
-            [Monitor]::Exit($registry)
-        }
+        [AppDomain]::CurrentDomain.SetData($slot, $null)
     }
 
     return [PSCustomObject]@{
         Requests = $requests.ToArray()
         Output   = $output
-    }
-}
-
-function Use-InterceptedProgram {
-    <#
-    .SYNOPSIS
-        Answers the calls to one program while a block runs, then returns what
-        the block wrote and the calls it made.
-    .DESCRIPTION
-        Registers an interceptor (Use-CommandLineInterceptor) that answers a
-        call whose command is the program, by its file name without an
-        extension and without regard to case, and declines any other. Returns
-        Output (what the block wrote, an array) and Calls (the requests for the
-        program, in the order they arrived).
-    .PARAMETER Name
-        The program's name, without a path or an extension.
-    .PARAMETER Answer
-        One dictionary for each call, in order; the last one repeats. None gives
-        an empty answer, which is a success that printed nothing.
-    .PARAMETER ScriptBlock
-        The code that calls the program.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Name,
-
-        [object[]]$Answer = @(),
-
-        [Parameter(Mandatory)]
-        [scriptblock]$ScriptBlock
-    )
-
-    $program = $Name
-    $answers = $Answer
-    $position = @{ Next = 0 }
-    $isProgram = {
-        param($request)
-        $called = [Path]::GetFileNameWithoutExtension([string]$request.Command)
-        [string]::Equals($called, $program, [StringComparison]::OrdinalIgnoreCase)
-    }.GetNewClosure()
-    $respond = {
-        param($request)
-        if (-not (& $isProgram $request)) {
-            return
-        }
-
-        $index = $position.Next
-        $position.Next = $index + 1
-        if ($answers.Count -eq 0) {
-            return @{}
-        }
-
-        return $answers[[Math]::Min($index, $answers.Count - 1)]
-    }.GetNewClosure()
-
-    $run = Use-CommandLineInterceptor -Respond $respond -ScriptBlock $ScriptBlock
-
-    return [PSCustomObject]@{
-        Calls  = @($run.Requests | Where-Object { & $isProgram $_ })
-        Output = $run.Output
     }
 }
