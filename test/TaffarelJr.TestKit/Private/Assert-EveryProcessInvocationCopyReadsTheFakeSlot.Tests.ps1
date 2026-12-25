@@ -1,5 +1,7 @@
 #Requires -Version 7.6
 
+using namespace System.Collections.Generic
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -7,8 +9,8 @@ $modulePath = Join-Path $PSScriptRoot '..' '..' '..' 'src' 'TaffarelJr.TestKit' 
 Import-Module $modulePath
 . (Join-Path $PSScriptRoot '..' 'TestKitTestHelper.ps1')
 $module = Get-Module -Name TaffarelJr.TestKit
-$check = { Assert-EveryProcessInvocationCopyReadsTheInterceptorSlot }
-$standIns = [System.Collections.Generic.List[object]]::new()
+$check = { Assert-EveryProcessInvocationCopyReadsTheFakeSlot }
+$standIns = [List[object]]::new()
 
 try {
     #───────────────────────────────────────────────────────────────────────────
@@ -63,11 +65,11 @@ try {
     }
 
     $standIns.Clear()
-    $otherCase = 'TaffarelJr.ProcessInvocation.CommandLineInterceptors.V1'
+    $otherCase = 'TaffarelJr.ProcessInvocation.CommandLineFake.V1'
     $standIns.Add((New-StandInProcessInvocation -Version 0.2.0 -DeclareSlot -SlotName $otherCase))
 
     # Act / Assert
-    Assert-Throws -ScriptBlock { & $module $check } -MessageLike '*0.2.0*does not read the list of fakes*' `
+    Assert-Throws -ScriptBlock { & $module $check } -MessageLike '*0.2.0*does not read the slot of the fake*' `
         -Message 'A slot name that differs only in case is another slot, and is refused'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -77,11 +79,11 @@ try {
     }
 
     $standIns.Clear()
-    $earlierSlot = 'TaffarelJr.ProcessInvocation.Fakes.v1'
+    $earlierSlot = 'TaffarelJr.ProcessInvocation.CommandLineInterceptors.v1'
     $standIns.Add((New-StandInProcessInvocation -Version 0.2.0 -DeclareSlot -SlotName $earlierSlot))
 
     # Act / Assert
-    Assert-Throws -ScriptBlock { & $module $check } -MessageLike '*does not read the list of fakes*' `
+    Assert-Throws -ScriptBlock { & $module $check } -MessageLike '*does not read the slot of the fake*' `
         -Message 'A copy that names the slot of an earlier design is refused'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -94,7 +96,7 @@ try {
     $standIns.Add((New-StandInProcessInvocation -Version 0.1.0 -OmitPrivateData))
 
     # Act / Assert
-    Assert-Throws -ScriptBlock { & $module $check } -MessageLike '*0.1.0*does not read the list of fakes*' `
+    Assert-Throws -ScriptBlock { & $module $check } -MessageLike '*0.1.0*does not read the slot of the fake*' `
         -Message 'A copy whose manifest has no PrivateData is refused, not an error of another kind'
 }
 finally {

@@ -66,7 +66,7 @@ function Add-FakePowerShellCommand {
 
     if ($original.CommandType -eq 'Alias') {
         if ($original.Definition -like 'FakeCommand_*') {
-            throw "'$Name' is already faked by an enclosing Use-FakeCommand."
+            throw "'$Name' is already faked by an enclosing Use-FakePowerShellCommand."
         }
 
         throw "'$Name' is an alias: fake the command it points to, '$($original.Definition)'."
@@ -74,7 +74,7 @@ function Add-FakePowerShellCommand {
 
     if ($original.CommandType -notin 'Cmdlet', 'Filter', 'Function') {
         throw "'$Name' is not a PowerShell command, it is of type " +
-            "$($original.CommandType): fake a program with -Answer."
+            "$($original.CommandType): fake a program with Use-FakeCommandLine."
     }
 
     $fakeName = 'FakeCommand_' + [guid]::NewGuid().ToString('N')

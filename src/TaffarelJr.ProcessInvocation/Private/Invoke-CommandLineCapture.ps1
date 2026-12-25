@@ -45,10 +45,12 @@ function Invoke-CommandLineCapture {
         command line is written to the verbose stream, before anything runs.
         What it returns is not masked: each caller decides what to show.
 
-        A call an interceptor answers, as a test double does, is answered here,
-        before any command is looked for, whichever route the call would have
-        taken (Find-CommandLineInterceptorAnswer). Its arguments are checked
-        as for a real command, by its name alone, since none is looked for.
+        While a test has put a fake in the slot the manifest names, every call
+        is answered by it and nothing runs, before any command is looked for,
+        whichever route the call would have taken. The call's arguments are
+        checked first, as for a real command, by its name alone, since none is
+        looked for, so a call a real one refuses is refused and the fake never
+        sees it.
     .PARAMETER Command
         The command to run. Through the call operator a PowerShell function or
         alias of the same name runs ahead of an executable, as it would typed at
@@ -140,20 +142,19 @@ function Invoke-CommandLineCapture {
 
     $isDirect = $Environment -or $TimeoutSeconds -gt 0
 
-    if ($script:CommandLineInterceptors.Count -gt 0) {
+    $fake = [AppDomain]::CurrentDomain.GetData($script:CommandLineFakeSlot)
+    if ($null -ne $fake) {
+        Assert-ArgumentsReachCommandUnchanged -Kind (Get-CommandLineKind -Name $Command) -Name $Command `
+            -Arguments $Arguments -IsDirect:$isDirect
+
         $request = New-CommandLineRequest @requestFields
-        $answer = Find-CommandLineInterceptorAnswer -Request $request
-        if ($null -ne $answer) {
-            Assert-ArgumentsReachCommandUnchanged -Kind $request.Kind -Name $Command -Arguments $Arguments `
-                -IsDirect:$isDirect
-
-            $intercepted = ConvertTo-CommandLineResultFromInterceptorAnswer -Request $request -Answer $answer
-            if ($intercepted.Started) {
-                $global:LASTEXITCODE = $intercepted.ExitCode
-            }
-
-            return $intercepted
+        $answer = $fake.Respond($request)
+        $faked = ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $answer
+        if ($faked.Started) {
+            $global:LASTEXITCODE = $faked.ExitCode
         }
+
+        return $faked
     }
 
     if ($location) {

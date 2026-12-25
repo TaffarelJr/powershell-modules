@@ -96,8 +96,9 @@ the owner's harness, where it is installed.
   argument, and any value that may be secret is `-Mask`ed (`module-secrets`).
 - State the tool's minimum version in the README and let the tool's own
   "unknown flag" be the failure message.
-- Test through the fake: `Use-FakeCommand -Name <tool> -Answer ...` answers what
-  the helper runs and records the arguments. It answers only what goes through
+- Test through the fake: `Use-FakeCommandLine -Fake @(@{ Command = '<tool>' })`
+  answers what the helper runs and records the arguments; a command no fake
+  names fails as not started. It answers only what goes through
   ProcessInvocation, so a tool is never run with `&`, `Start-Process` or
   `[Process]::Start`; a detached GUI launcher is the one exception. Add a
   contract test where the tool's own parsing is the oracle (`module-tests`).

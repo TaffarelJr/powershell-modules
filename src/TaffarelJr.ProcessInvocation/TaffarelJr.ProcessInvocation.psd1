@@ -21,7 +21,7 @@
     AliasesToExport   = @()
 
     PrivateData       = @{
-        CommandLineInterceptorSlot = 'TaffarelJr.ProcessInvocation.CommandLineInterceptors.v1'
+        CommandLineFakeSlot = 'TaffarelJr.ProcessInvocation.CommandLineFake.v1'
 
         PSData = @{
             Tags         = @(

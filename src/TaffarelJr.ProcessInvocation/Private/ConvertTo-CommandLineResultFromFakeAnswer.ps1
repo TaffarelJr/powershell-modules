@@ -1,9 +1,9 @@
 using namespace System.Collections
 
-function ConvertTo-CommandLineResultFromInterceptorAnswer {
+function ConvertTo-CommandLineResultFromFakeAnswer {
     <#
     .SYNOPSIS
-        Turns the answer an interceptor gave into the result of a command line.
+        Turns the answer a fake gave into the result of a command line.
     .DESCRIPTION
         Not exported. The result has the keys a real call returns, and the
         text is split into lines as a real process's text is: a line ends at
@@ -17,17 +17,16 @@ function ConvertTo-CommandLineResultFromInterceptorAnswer {
         credential a URL in it carries hidden, and exit code 127. A timeout is
         exit code 124 whatever ExitCode says, and only a call that gave
         -TimeoutSeconds can have one: for any other the answer is refused, as
-        it is when it is not a dictionary.
+        it is when it is not a dictionary, and $null is not one.
 
         Without -SeparateStderr, ErrorOutput is appended to Output, since a
         real call merges the two. The order they arrived in is not known here,
         so all of stdout comes first.
     .PARAMETER Request
-        The request the interceptor answered, as New-CommandLineRequest makes
-        it.
+        The request the fake answered, as New-CommandLineRequest makes it.
     .PARAMETER Answer
-        What the interceptor returned: Output, ErrorOutput, ExitCode, Started
-        and TimedOut.
+        What the fake returned: Output, ErrorOutput, ExitCode, Started and
+        TimedOut.
     .OUTPUTS
         A hashtable with Started, ExitCode, Output (string[]), ErrorOutput
         (string[]) and TimedOut.
@@ -45,7 +44,7 @@ function ConvertTo-CommandLineResultFromInterceptorAnswer {
 
     if ($Answer -isnot [IDictionary]) {
         $type = $null -eq $Answer ? 'nothing' : $Answer.GetType().FullName
-        throw "An interceptor must answer with a dictionary, or with `$null to decline, not with $type."
+        throw "A fake must answer with a dictionary, not with $type."
     }
 
     $fields = @{}
@@ -69,7 +68,7 @@ function ConvertTo-CommandLineResultFromInterceptorAnswer {
 
     $timedOut = $fields.Contains('TimedOut') -and [bool]$fields['TimedOut']
     if ($timedOut -and $null -eq $Request.TimeoutSeconds) {
-        throw 'An interceptor answered TimedOut for a call that gave no -TimeoutSeconds, which a real call cannot do.'
+        throw 'A fake answered TimedOut for a call that gave no -TimeoutSeconds, which a real call cannot do.'
     }
 
     $exitCode = 0

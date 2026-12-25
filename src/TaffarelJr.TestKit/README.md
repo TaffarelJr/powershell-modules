@@ -33,15 +33,16 @@ Assert-Throws -ScriptBlock { Get-Thing -Name '' } `
 $lines = @(Get-HostOutput { Show-Thing })
 Assert-Equal -Expected @('Thing') -Actual $lines -Message 'It prints the thing'
 
-$answer = @{ Output = '[{"number":7}]'; ExitCode = 0 }
-$run = Use-FakeCommand -Name gh -Answer $answer -ScriptBlock {
+$run = Use-FakeCommandLine -Fake @(
+    @{ Command = 'gh'; Output = '[{"number":7}]'; ExitCode = 0 }
+) -ScriptBlock {
     Get-PullRequest -State open
 }
 Assert-Equal -Expected @('pr', 'list', '--state=open') `
     -Actual $run.Calls[0].Arguments -Message 'It asks gh for the open pull requests'
 
 $module = Get-Module TaffarelJr.Example
-$run = Use-FakeCommand -Name Show-Success -Module $module -Body { } `
+$run = Use-FakePowerShellCommand -Name Show-Success -Module $module -Body { } `
     -ScriptBlock { Invoke-Report }
 Assert-Equal -Expected 'Done' -Actual $run.Calls[0]['Message'] `
     -Message 'It reports success through the command the module imported'
@@ -167,31 +168,45 @@ with both values written as compact JSON:
   while PowerShell's own commands find the right one.
   The block runs in the caller's scope, so a variable it assigns is the caller's.
   The process folder must be a folder on disk.
-- `Use-FakeCommand` runs a block with a program faked, such as `gh` or `git`,
-  and returns an object with `Calls`, one record for each time the code
-  ran the program, `Output`, what the block wrote, and `Error`.
-  The code under test reaches the fake instead of the program
-  when it runs the program through `TaffarelJr.ProcessInvocation`,
-  by either of its routes, and whether or not the program is installed.
-  A program run another way, with `&` or `Start-Process`, is not caught.
-  `-Answer` gives one dictionary for each call, in order, the last repeating:
-  `Output`, `ErrorOutput`, `ExitCode`, `Started`, and `TimedOut`, all optional.
-  A call with no answer succeeds and prints nothing.
-  A record has `Command`, `Arguments`, `StdIn`, `WorkingDirectory`,
+- `Use-FakeCommandLine` runs a block with every command line
+  that code runs through `TaffarelJr.ProcessInvocation` faked,
+  and returns an object with `Calls`, `Output`, and `Error`.
+  While the block runs, a call through `Invoke-CommandLine`,
+  `Invoke-TolerantCommandLine`, or a helper built on them runs nothing,
+  whatever the command, and whether or not the program is installed.
+  A program run another way, with `&` or `Start-Process`,
+  or outside the block, runs for real.
+- `-Fake` lists what the test expects, one dictionary for each command,
+  each on its own line:
+  `Command`, and any of `Output`, `ErrorOutput`, `ExitCode`, `Started`,
+  and `TimedOut`.
+  `Command` is the name exactly as the code gives it, without regard to case,
+  so `gh` is `GH`, but not `gh.exe` or a full path to it,
+  and `python3.12` is not `python3.11`.
+  A fake with only a `Command` succeeds and prints nothing.
+  Several fakes of one command answer its calls in the order listed,
+  and the last one repeats.
+- A call to a command that no fake names is recorded
+  and answered as a program that could not be started,
+  so `Invoke-CommandLine` throws, naming the command,
+  and `Invoke-TolerantCommandLine` reports `Started` as `$false`.
+  A command that only has to succeed is listed all the same:
+  `@{ Command = 'git' }`.
+- `Calls` holds one record for each call, to any command,
+  in the order they arrived:
+  `Command`, as the code gave it, `Arguments`, `StdIn`, `WorkingDirectory`,
   `Environment`, and `TimeoutSeconds`, each `$null` when the call did not give it,
   so a test of code that passes a secret in `Environment` uses a fake one.
-  The program is named by its file name, without regard to case
-  and without a final `.exe`, `.cmd`, `.bat`, or `.com`,
-  so `gh`, `GH.exe`, and a full path to it are one program,
-  and `python3.12` is not `python3.11`.
-  The newest fake of a program answers,
-  and the fake is gone when the block ends, also when it throws,
-  so a fake of the same program that was already in place answers again.
+  The fake is gone when the block ends, also when it throws.
+  A block cannot be nested:
+  a second `Use-FakeCommandLine` while one is in effect,
+  in this runspace or another, is refused and leaves the first in place.
   As in `Get-WhatIfOutput`, the block runs with `$ErrorActionPreference`
   set to `Stop`, a variable it assigns is its own,
   and `-CaptureError` returns what it threw as `Error`.
-- `Use-FakeCommand` fakes a PowerShell command when it is given `-Body`,
-  `-Module`, or both, and the command's name without a module.
+- `Use-FakePowerShellCommand` fakes the PowerShell command that `-Name` gives,
+  with an optional `-Body` that runs for each call
+  and an optional `-Module` that puts the fake in a module's scope.
   The fake has the real command's own parameters,
   so a misspelled parameter, a value outside a `ValidateSet`,
   and a missing mandatory parameter fail as they would.
@@ -211,16 +226,15 @@ with both values written as compact JSON:
   and a private function of the module can be faked.
   Without it, the fake is global, so every caller sees it,
   and it is found before a module's own function of the same name.
-  A name that is a PowerShell command and is given neither `-Body` nor
-  `-Answer` is refused, so a fake that does nothing is never mistaken
-  for one that works.
+  A name that is not a PowerShell command, such as a program like `gh`,
+  is refused, and the message names `Use-FakeCommandLine`.
   The limits: a dynamic parameter is not part of the real command's metadata,
   a call written `Module\Command` skips the fake,
   and another runspace, as in `ForEach-Object -Parallel`,
   calls the real command.
-- Faking a program refuses to run when a copy of
-  `TaffarelJr.ProcessInvocation` loaded in the test's runspace
-  does not read the list of fakes,
+- `Use-FakeCommandLine` refuses to run when no copy of
+  `TaffarelJr.ProcessInvocation` is loaded,
+  or when a copy loaded in the test's runspace does not read the slot of the fake,
   and says which copy and which version is needed,
   so a test is not left running the real program through an older one.
   Every loaded copy is checked, one a module under test imported for itself too,
@@ -229,13 +243,12 @@ with both values written as compact JSON:
   the block already ran.
   A copy that only another runspace loads,
   such as one a `ForEach-Object -Parallel` worker imports, is not seen.
-  A fake is seen by every runspace that uses a copy that reads the list.
+  A fake is seen by every runspace that uses a copy that reads the slot.
   The kit still requires no module:
-  what it shares with `TaffarelJr.ProcessInvocation` is a list in the process
+  what it shares with `TaffarelJr.ProcessInvocation` is a slot in the process
   that module's README describes.
   A fake shows what the code sent, not whether the program accepts it,
-  so a test that runs the real program is still what shows that.
-- A failed case is counted and printed, not thrown,
+  so a test that runs the real program is still what shows that.- A failed case is counted and printed, not thrown,
   so the cases after it still run.
 - The exit code stops at 255
   because an exit status holds only eight bits:
@@ -273,8 +286,8 @@ it is counted and printed, as above.
 A call that is refused, such as `Assert-That` given a number,
 `Assert-Equal` without `-Actual`, `Assert-Throws` with an empty `-MessageLike`,
 `Use-SplitLocation` with a folder that does not exist,
-`Use-FakeCommand` with an answer key it does not know
-or a PowerShell command that does not exist,
+`Use-FakeCommandLine` with a fake key it does not know or a fake without a `Command`,
+`Use-FakePowerShellCommand` with a PowerShell command that does not exist,
 or `Skip-TestRun` after an assertion, throws.
 `-ErrorAction SilentlyContinue` and `Ignore` do not skip the throw,
 and it ends the script unless the caller catches it

@@ -1,11 +1,9 @@
-using namespace System.Collections.Generic
 using namespace System.IO
-using namespace System.Threading
 
-function Get-InterceptorSlotName {
+function Get-FakeSlotName {
     <#
     .SYNOPSIS
-        Returns the name of the process-wide slot the list of fakes is kept in.
+        Returns the name of the process-wide slot the fake is kept in.
     .OUTPUTS
         The slot's name, as ProcessInvocation's manifest declares it.
     #>
@@ -13,47 +11,21 @@ function Get-InterceptorSlotName {
     [OutputType([string])]
     param()
 
-    return 'TaffarelJr.ProcessInvocation.CommandLineInterceptors.v1'
+    return 'TaffarelJr.ProcessInvocation.CommandLineFake.v1'
 }
 
-function New-InterceptorRegistry {
+function Get-FakeInSlot {
     <#
     .SYNOPSIS
-        Puts an empty list of fakes in the process-wide slot, as importing
-        ProcessInvocation does.
+        Returns what the process-wide slot of the fake holds now.
     .OUTPUTS
-        An object with Registry, the list, and Previous, what the slot held.
-        Put it back with Remove-InterceptorRegistry.
+        The fake, or $null when the slot is empty.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType([object])]
     param()
 
-    $slot = Get-InterceptorSlotName
-    $previous = [AppDomain]::CurrentDomain.GetData($slot)
-    $registry = [LinkedList[object]]::new()
-    [AppDomain]::CurrentDomain.SetData($slot, $registry)
-
-    return [PSCustomObject]@{
-        Registry = $registry
-        Previous = $previous
-    }
-}
-
-function Remove-InterceptorRegistry {
-    <#
-    .SYNOPSIS
-        Puts back what the slot held before New-InterceptorRegistry.
-    .PARAMETER Fixture
-        What New-InterceptorRegistry returned.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [PSCustomObject]$Fixture
-    )
-
-    [AppDomain]::CurrentDomain.SetData((Get-InterceptorSlotName), $Fixture.Previous)
+    return [AppDomain]::CurrentDomain.GetData((Get-FakeSlotName))
 }
 
 function Get-StandInProcessInvocation {
@@ -80,9 +52,9 @@ function New-StandInProcessInvocation {
         can say which copies are loaded.
     .DESCRIPTION
         The module has the name, a version and the manifest's PrivateData of a
-        copy, and no commands. With -DeclareSlot it names the slot the list of
-        fakes is in, as a copy that reads the list does; without, it is a copy
-        released before the list existed.
+        copy, and no commands. With -DeclareSlot it names the slot the fake
+        is in, as a copy that reads the slot does; without, it is a copy
+        released before the slot existed.
     .PARAMETER Version
         The version the stand-in says it is.
     .PARAMETER DeclareSlot
@@ -107,7 +79,7 @@ function New-StandInProcessInvocation {
 
         [switch]$DeclareSlot,
 
-        [string]$SlotName = (Get-InterceptorSlotName),
+        [string]$SlotName = (Get-FakeSlotName),
 
         [switch]$OmitPrivateData,
 
@@ -120,7 +92,7 @@ function New-StandInProcessInvocation {
     $psm1 = Join-Path $folder 'TaffarelJr.ProcessInvocation.psm1'
     $psd1 = Join-Path $folder 'TaffarelJr.ProcessInvocation.psd1'
     Set-Content -LiteralPath $psm1 -Value '$null = 0'
-    $data = $DeclareSlot ? "@{ CommandLineInterceptorSlot = '$SlotName' }" : '@{ PSData = @{} }'
+    $data = $DeclareSlot ? "@{ CommandLineFakeSlot = '$SlotName' }" : '@{ PSData = @{} }'
     $manifest = @(
         '@{'
         "    RootModule = 'TaffarelJr.ProcessInvocation.psm1'"
@@ -178,12 +150,12 @@ function Remove-StandInProcessInvocation {
     Remove-Item -LiteralPath $Fixture.Root -Recurse -Force -ErrorAction Ignore
 }
 
-function New-InterceptorRequest {
+function New-FakeRequest {
     <#
     .SYNOPSIS
-        Builds the request ProcessInvocation hands each fake: Command,
-        Arguments, StdIn, WorkingDirectory, Environment, TimeoutSeconds,
-        SeparateStderr and Kind.
+        Builds the request ProcessInvocation hands the fake: Command,
+        Arguments, StdIn, WorkingDirectory, Environment, TimeoutSeconds and
+        SeparateStderr.
     .PARAMETER Command
         The program, as a caller would name it.
     .PARAMETER Argument
@@ -228,21 +200,18 @@ function New-InterceptorRequest {
         Environment      = $Environment
         TimeoutSeconds   = $PSBoundParameters.ContainsKey('TimeoutSeconds') ? $TimeoutSeconds : $null
         SeparateStderr   = $false
-        Kind             = 'Program'
     }
 }
 
-function New-FakeProgramForTest {
+function New-FakeCommandLineForTest {
     <#
     .SYNOPSIS
-        Makes a FakeProgram, the class behind a fake of a program, without
-        registering it.
-    .PARAMETER Name
-        The program, as the caller named it.
-    .PARAMETER Answer
-        One dictionary for each call, in order.
+        Makes a FakeCommandLine, the class behind the fake of every command
+        line, without putting it in the slot.
+    .PARAMETER Fake
+        One dictionary for each fake, as Add-FakeCommandLine has checked them.
     .OUTPUTS
-        The FakeProgram.
+        The FakeCommandLine.
     #>
     [CmdletBinding()]
     [OutputType([object])]
@@ -252,26 +221,22 @@ function New-FakeProgramForTest {
         Justification = 'It builds an object and changes nothing.')]
     param(
         [Parameter(Mandatory)]
-        [string]$Name,
-
-        [object[]]$Answer = @()
+        [AllowEmptyCollection()]
+        [object[]]$Fake
     )
 
     $module = Get-Module -Name TaffarelJr.TestKit
-    return & $module { param($program, $answers) [FakeProgram]::new($program, $answers) } $Name $Answer
+    return & $module { param($entries) [FakeCommandLine]::new($entries) } $Fake
 }
 
-function Get-InterceptorAnswer {
+function Get-FakeAnswer {
     <#
     .SYNOPSIS
-        Asks the fakes about a call the way ProcessInvocation does, and returns
-        the first answer.
+        Asks the fake in the slot about a call the way ProcessInvocation does,
+        and returns its answer.
     .DESCRIPTION
-        Takes a copy of the list under its lock, newest first, builds the
-        request ProcessInvocation builds, and returns what the first fake that
-        answers returns, or nothing when every one declines.
-    .PARAMETER Registry
-        The list, as New-InterceptorRegistry made it.
+        Builds the request ProcessInvocation builds and hands it to the fake
+        that the slot holds.
     .PARAMETER Command
         The program, as a caller would name it.
     .PARAMETER Argument
@@ -285,14 +250,10 @@ function Get-InterceptorAnswer {
     .PARAMETER TimeoutSeconds
         The time the call allowed.
     .OUTPUTS
-        The answer, a dictionary, or nothing.
+        The answer, a dictionary.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)]
-        [AllowEmptyCollection()]
-        [LinkedList[object]]$Registry,
-
         [Parameter(Mandatory)]
         [string]$Command,
 
@@ -312,24 +273,10 @@ function Get-InterceptorAnswer {
         $given[$pair.Key] = $pair.Value
     }
 
-    $given.Remove('Registry')
-    $request = New-InterceptorRequest @given
+    $request = New-FakeRequest @given
+    $fake = Get-FakeInSlot
 
-    [Monitor]::Enter($Registry)
-    try {
-        $snapshot = [object[]]::new($Registry.Count)
-        $Registry.CopyTo($snapshot, 0)
-    }
-    finally {
-        [Monitor]::Exit($Registry)
-    }
-
-    foreach ($interceptor in $snapshot) {
-        $answer = $interceptor.Respond($request)
-        if ($null -ne $answer) {
-            return $answer
-        }
-    }
+    return $fake.Respond($request)
 }
 
 function New-FakeModuleFixture {

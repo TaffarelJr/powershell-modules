@@ -13,9 +13,8 @@ function Get-CommandLineKind {
         nothing at all, is Other.
 
         A command that was looked for is judged by what was found. A command
-        that was not looked for, because a test double answered the call, is
-        judged by its name alone, and is a program unless the name says batch
-        file.
+        that was not looked for, because a fake answers the call, is judged by
+        its name alone, and is a program unless the name says batch file.
     .PARAMETER Resolved
         What Find-CommandLineTarget found, an alias already followed to its
         target. $null when nothing was found.

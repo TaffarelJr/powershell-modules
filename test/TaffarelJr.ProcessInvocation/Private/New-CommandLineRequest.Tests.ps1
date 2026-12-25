@@ -25,7 +25,8 @@ Assert-Equal -Expected $null -Actual $request.WorkingDirectory -Message 'and so 
 Assert-Equal -Expected $null -Actual $request.Environment -Message 'and Environment'
 Assert-Equal -Expected $null -Actual $request.TimeoutSeconds -Message 'and TimeoutSeconds'
 Assert-Equal -Expected $false -Actual $request.SeparateStderr -Message 'stderr is merged unless asked'
-Assert-Equal -Expected 'Program' -Actual $request.Kind -Message 'and a plain name is a program'
+Assert-Equal -Expected $null -Actual $request.PSObject.Properties['Kind'] `
+    -Message 'and says nothing of the kind of command'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
