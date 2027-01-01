@@ -43,7 +43,8 @@ function Invoke-CommandLine {
         both, stdout first. To read what a command that succeeds writes to
         stderr, use Invoke-TolerantCommandLine, which returns each on its own.
 
-        $LASTEXITCODE is left holding the command's exit code.
+        $LASTEXITCODE is left holding the command's exit code, 124 after a
+        timeout, or 127 when nothing was started.
 
         With -Verbose, the command line is written to the verbose stream before
         the command runs, with credentials and -Mask values hidden as in a
@@ -166,6 +167,9 @@ function Invoke-CommandLine {
         $VerbosePreference = $PSCmdlet.GetVariableValue('VerbosePreference')
     }
 
+    # A refused call throws before there is a result.
+    $global:LASTEXITCODE = 127
+
     $masks = @(ConvertTo-MaskList -Mask $Mask)
     if ($null -eq $Argument) {
         $Argument = @()
@@ -183,6 +187,7 @@ function Invoke-CommandLine {
     }
 
     $result = Invoke-CommandLineCapture @capture
+    $global:LASTEXITCODE = $result.ExitCode
     if (-not $result.Ok) {
         $failure = @{
             Activity  = $Activity

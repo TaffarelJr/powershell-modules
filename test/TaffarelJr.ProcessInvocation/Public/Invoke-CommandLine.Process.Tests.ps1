@@ -181,6 +181,7 @@ try {
     Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'zz-no-such-tool-contract' } `
         -MessageLike 'Probing failed: could not run zz-no-such-tool-contract (*not a program on PATH*)' `
         -Message 'A command that is not found throws the reason, not an exit code'
+    Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127, as a shell does'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange

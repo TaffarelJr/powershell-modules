@@ -53,7 +53,7 @@ $run = Use-FakeInSlot -Respond { @{ Started = $false; ErrorOutput = 'gone' } } -
 # Assert
 Assert-Equal -Expected 'Running it failed: could not run zz-tool (gone)' -Actual $run.Output[0] `
     -Message 'An answer that says the command did not start throws the not-started message'
-Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0, as there was no exit code'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127, as a shell does'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -139,6 +139,18 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-Equal -Expected $null -Actual $run.Requests[0].PSObject.Properties['Mask'] `
     -Message 'A mask is a secret, so the request does not carry it'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Arrange
+$global:LASTEXITCODE = 0
+
+# Act / Assert
+Assert-Throws -ScriptBlock {
+    Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+        Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -Mask ([securestring]::new())
+    }
+} -MessageLike '*SecureString*' -Message 'A SecureString as a mask is refused'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127, since nothing was started'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -236,6 +248,7 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-That -Condition ($run.Output[0] -like 'Probing failed: could not run zz-tool (Working directory not found:*') `
     -Message 'A working directory that does not exist is reported'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127'
 Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -252,6 +265,7 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-That -Condition ($run.Output[0] -like '*Environment*') `
     -Message 'An environment name that cannot be a variable''s is refused'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and a refused call leaves $LASTEXITCODE at 127 too'
 Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
 

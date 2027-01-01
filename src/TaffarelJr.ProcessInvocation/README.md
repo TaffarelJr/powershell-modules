@@ -132,7 +132,7 @@ A message that can hold either goes through both.
   is not a program and is reported the same way, never opened.
 - `$LASTEXITCODE` is left holding the command's exit code
   after a failure of `Invoke-CommandLine`, 124 after a timeout,
-  and 0 after a success.
+  127 when nothing was started, and 0 after a success.
   `Invoke-TolerantCommandLine` resets it to 0 before it returns,
   so a tolerated failure does not leave a phantom for a later check.
 - Only an external program is run, a batch file included.

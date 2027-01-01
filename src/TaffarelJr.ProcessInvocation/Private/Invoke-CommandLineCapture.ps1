@@ -80,8 +80,6 @@ function Invoke-CommandLineCapture {
 
     Assert-CommandLineEnvironment -Environment $Environment
 
-    $global:LASTEXITCODE = 0
-
     $verbose = @{
         Command   = $Command
         Arguments = $Arguments
@@ -121,12 +119,7 @@ function Invoke-CommandLineCapture {
 
         $request = New-CommandLineRequest -Command $Command @call
         $answer = $fake.Respond($request)
-        $faked = ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $answer
-        if ($faked.Started) {
-            $global:LASTEXITCODE = $faked.ExitCode
-        }
-
-        return $faked
+        return ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $answer
     }
 
     if ($location) {
@@ -144,17 +137,11 @@ function Invoke-CommandLineCapture {
 
         Enter-Utf8Console
         try {
-            $result = Invoke-CommandLineProcess -Program $program @call
+            return Invoke-CommandLineProcess -Program $program @call
         }
         finally {
             Exit-Utf8Console
         }
-
-        if ($result.Started) {
-            $global:LASTEXITCODE = $result.ExitCode
-        }
-
-        return $result
     }
     finally {
         if ($location) {
