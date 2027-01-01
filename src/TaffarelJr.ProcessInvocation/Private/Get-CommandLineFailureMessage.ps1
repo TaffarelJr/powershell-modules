@@ -57,7 +57,7 @@ function Get-CommandLineFailureMessage {
 
     if (-not $Result.Started) {
         $shownCommand = Hide-CommandLineSecret -Text $Command -Mask $Mask
-        $hidden = @($Result.Output | ForEach-Object { Hide-CommandLineSecret -Text $_ -Mask $linePieces })
+        $hidden = @($Result.ErrorOutput | ForEach-Object { Hide-CommandLineSecret -Text $_ -Mask $linePieces })
         $shownWhy = @($hidden | Where-Object { $_ }) -join ' '
         return "$shownActivity failed: could not run $shownCommand ($shownWhy)"
     }

@@ -11,18 +11,18 @@ function Use-FakeCommandLine {
     .DESCRIPTION
         While the block runs, a call through Invoke-CommandLine,
         Invoke-TolerantCommandLine, or a helper built on them, runs nothing,
-        whatever the command, by either route, with or without a timeout or an
-        environment, and whether or not the program is installed. Each call is
-        recorded and answered from -Fake.
+        whatever the command, and whether or not the program is installed. Each
+        call is recorded and answered from -Fake.
 
         A fake names its command, in Command, exactly as the code gives it,
         without regard to case: gh matches GH, but not gh.exe or a path to it.
         It may also give Output and ErrorOutput (text, or an array of lines),
         ExitCode (an integer, 0 by default), Started ($false for a program that
-        could not be started) and TimedOut ($true for a timeout). With none of
-        these the call succeeds and prints nothing. Several fakes of one
-        command answer its calls in the order given, and the last one repeats.
-        An answer is copied, so changing it afterwards changes nothing.
+        could not be started, with the reason in ErrorOutput and no Output) and
+        TimedOut ($true for a timeout). With none of these the call succeeds
+        and prints nothing. Several fakes of one command answer its calls in
+        the order given, and the last one repeats. An answer is copied, so
+        changing it afterwards changes nothing.
 
         A call whose command no fake names is recorded and answered as a
         program that could not be started, so Invoke-CommandLine throws, naming

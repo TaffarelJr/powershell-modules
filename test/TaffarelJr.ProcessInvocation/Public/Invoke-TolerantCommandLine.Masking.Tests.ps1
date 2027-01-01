@@ -28,9 +28,9 @@ Assert-Equal -Expected @("line with $secret") -Actual $run.Output[0].Output `
 $result = Invoke-TolerantCommandLine -Command $url
 
 # Assert
-Assert-Equal -Expected $false -Actual $result.Output[0].Contains('SENTINEL_PASSWORD_456') `
+Assert-Equal -Expected $false -Actual $result.ErrorOutput[0].Contains('SENTINEL_PASSWORD_456') `
     -Message 'A credential in a URL is hidden from the reason a command did not start'
-Assert-Equal -Expected $true -Actual $result.Output[0].Contains('h.example/o/r') `
+Assert-Equal -Expected $true -Actual $result.ErrorOutput[0].Contains('h.example/o/r') `
     -Message 'and the rest of the URL stays'
 
 #───────────────────────────────────────────────────────────────────────────────

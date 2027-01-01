@@ -4,7 +4,8 @@ function Get-NotStartedResult {
         Returns the result of a command that could not be started.
     .DESCRIPTION
         Not exported. Started is false, ExitCode is 127, the shell's own
-        "command not found", and the reason is the only output.
+        "command not found", and the reason is in ErrorOutput, where a shell
+        would write it.
     .PARAMETER Reason
         Why the command could not be started, one string for each line. Empty
         and blank lines are dropped; when none is left the reason is "no
@@ -30,8 +31,8 @@ function Get-NotStartedResult {
     return @{
         Started     = $false
         ExitCode    = 127
-        Output      = [string[]]$lines
-        ErrorOutput = [string[]]@()
+        Output      = [string[]]@()
+        ErrorOutput = [string[]]$lines
         TimedOut    = $false
     }
 }

@@ -12,11 +12,9 @@ function Invoke-CommandLineCapture {
         Only a program is run: a PowerShell function, alias, cmdlet, or script
         of the same name is passed over.
 
-        By default stderr is merged into the output, after stdout: many tools
-        write ordinary progress there even on success, and some write their
-        error bodies to stdout, so a caller needs both whichever a tool favors.
-        -SeparateStderr keeps it apart instead, for a caller that parses stdout
-        and cannot have a warning in it.
+        Stdout and stderr are kept apart: many tools write ordinary progress or
+        a warning to stderr even on success, which must not end up in what a
+        caller parses.
 
         Output is decoded as UTF-8, and the console's code pages are pinned to
         UTF-8 for the call, so a tool that writes to the console's code page
@@ -27,8 +25,8 @@ function Invoke-CommandLineCapture {
         A program that cannot be started at all, whether not found, not
         executable, or in no such working directory, is reported rather than
         thrown, so each caller decides what that means: Started is $false,
-        ExitCode is 127 (the shell's own "command not found"), and Output is
-        the reason, with any credential a URL in it carries hidden.
+        ExitCode is 127 (the shell's own "command not found"), and ErrorOutput
+        is the reason, with any credential a URL in it carries hidden.
 
         It is the one place every call passes through, so it is where the
         command line is written to the verbose stream, before anything runs.
@@ -52,8 +50,6 @@ function Invoke-CommandLineCapture {
         Variables set for the program alone.
     .PARAMETER TimeoutSeconds
         How long the whole call may take before the program is killed.
-    .PARAMETER SeparateStderr
-        Returns stderr as ErrorOutput instead of merging it into Output.
     .PARAMETER Mask
         Values to hide in the verbose line and in a refusal that names the
         working directory.
@@ -78,8 +74,6 @@ function Invoke-CommandLineCapture {
         [IDictionary]$Environment,
 
         [int]$TimeoutSeconds,
-
-        [switch]$SeparateStderr,
 
         [string[]]$Mask
     )
@@ -110,10 +104,7 @@ function Invoke-CommandLineCapture {
         $location = $directory.Path
     }
 
-    $call = @{
-        Arguments      = $Arguments
-        SeparateStderr = $SeparateStderr
-    }
+    $call = @{ Arguments = $Arguments }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds') {
         if ($PSBoundParameters.ContainsKey($name)) {
             $call[$name] = $PSBoundParameters[$name]

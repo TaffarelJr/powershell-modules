@@ -26,7 +26,7 @@ try {
     Assert-Equal -Expected $true -Actual $result.Started -Message 'and started'
     Assert-Equal -Expected 0 -Actual $result.ExitCode -Message 'with exit code 0'
     Assert-Equal -Expected @('one', 'two') -Actual $result.Output -Message 'and its output lines'
-    Assert-Equal -Expected @() -Actual $result.ErrorOutput -Message 'and no separate stderr'
+    Assert-Equal -Expected @() -Actual $result.ErrorOutput -Message 'and no stderr'
     Assert-Equal -Expected $false -Actual $result.TimedOut -Message 'and did not time out'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -40,18 +40,18 @@ try {
     Assert-Equal -Expected $false -Actual $result.Ok -Message 'A non-zero exit is not Ok'
     Assert-Equal -Expected $true -Actual $result.Started -Message 'but the command started'
     Assert-Equal -Expected 3 -Actual $result.ExitCode -Message 'and the result carries the exit code'
-    Assert-Equal -Expected @('err line', 'out line') -Actual @($result.Output | Sort-Object) `
-        -Message 'and both streams, merged into Output'
+    Assert-Equal -Expected @('out line') -Actual $result.Output -Message 'and its stdout in Output'
+    Assert-Equal -Expected @('err line') -Actual $result.ErrorOutput -Message 'and its stderr in ErrorOutput'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
     $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', 'out line', 'err line'
 
     # Act
-    $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument -SeparateStderr
+    $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument
 
     # Assert
-    Assert-Equal -Expected @('out line') -Actual $result.Output -Message 'With -SeparateStderr, Output is stdout alone'
+    Assert-Equal -Expected @('out line') -Actual $result.Output -Message 'Of a success too, Output is stdout alone'
     Assert-Equal -Expected @('err line') -Actual $result.ErrorOutput -Message 'and ErrorOutput is stderr'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -63,7 +63,8 @@ try {
     Assert-Equal -Expected $false -Actual $result.Ok -Message 'and is not Ok'
     Assert-Equal -Expected 127 -Actual $result.ExitCode -Message 'with the shell''s own "command not found" exit code'
     Assert-Equal -Expected @('''zz-no-such-tool-contract'' is not a program on PATH, and not the path to one.') `
-        -Actual $result.Output -Message 'and the reason as its only output'
+        -Actual $result.ErrorOutput -Message 'and the reason in ErrorOutput'
+    Assert-Equal -Expected @() -Actual $result.Output -Message 'and no output'
     Assert-Equal -Expected $false -Actual $result.TimedOut -Message 'and did not time out'
 
     #───────────────────────────────────────────────────────────────────────────

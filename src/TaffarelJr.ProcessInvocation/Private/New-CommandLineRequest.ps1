@@ -10,9 +10,8 @@ function New-CommandLineRequest {
         Not exported. What a fake reads is a copy, so changing it changes
         nothing for the call or the caller: Command (as the caller gave it),
         Arguments, StdIn, WorkingDirectory (resolved, in full), Environment (a
-        copy of what the call set), TimeoutSeconds, each $null when the call
-        did not give it; and SeparateStderr, true or false. -Mask is not part of
-        it, because a mask is a secret.
+        copy of what the call set) and TimeoutSeconds, each $null when the call
+        did not give it. -Mask is not part of it, because a mask is a secret.
     .PARAMETER Command
         The command as the caller gave it.
     .PARAMETER Arguments
@@ -25,8 +24,6 @@ function New-CommandLineRequest {
         The variables the call sets for the command alone.
     .PARAMETER TimeoutSeconds
         How long the call allows.
-    .PARAMETER SeparateStderr
-        Keeps stderr apart, as the real call would.
     .OUTPUTS
         The request, as an object.
     #>
@@ -50,9 +47,7 @@ function New-CommandLineRequest {
 
         [IDictionary]$Environment,
 
-        [int]$TimeoutSeconds,
-
-        [switch]$SeparateStderr
+        [int]$TimeoutSeconds
     )
 
     $request = [PSCustomObject]@{
@@ -62,7 +57,6 @@ function New-CommandLineRequest {
         WorkingDirectory = $null
         Environment      = $null
         TimeoutSeconds   = $null
-        SeparateStderr   = [bool]$SeparateStderr
     }
 
     if ($PSBoundParameters.ContainsKey('StdIn')) {

@@ -55,19 +55,10 @@ try {
     $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', 'out line', 'err line'
 
     # Act
-    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -SeparateStderr)
+    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument)
 
     # Assert
-    Assert-Equal -Expected @('out line') -Actual $lines -Message 'With -SeparateStderr a success returns stdout alone'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Emit -Argument '3', 'out line', 'err line'
-
-    # Act / Assert
-    Assert-Throws -ScriptBlock {
-        Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -SeparateStderr
-    } -MessageLike '*err line*', '*out line*' -Message 'With -SeparateStderr a failure still shows stderr'
+    Assert-Equal -Expected @('out line') -Actual $lines -Message 'A success returns stdout alone'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange

@@ -12,16 +12,14 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
 
         The answer's keys are all optional, and match without regard to case
         in any kind of dictionary. Output and ErrorOutput are text, ExitCode
-        is 0, Started is true and TimedOut is false. A command that
-        did not start has its Output as the reason, or the usual one, with the
+        is 0, Started is true and TimedOut is false. A command that did not
+        start has its ErrorOutput as the reason, or the usual one, with the
         credential a URL in it carries hidden, and exit code 127. A timeout is
-        exit code 124 whatever ExitCode says, and only a call that gave
-        -TimeoutSeconds can have one: for any other the answer is refused, as
-        it is when it is not a dictionary, and $null is not one.
+        exit code 124 whatever ExitCode says.
 
-        Without -SeparateStderr, ErrorOutput is appended to Output, since a
-        real call merges the two. The order they arrived in is not known here,
-        so all of stdout comes first.
+        An answer no real call could have is refused: a timeout for a call that
+        gave no -TimeoutSeconds, and Output from a command that did not start.
+        So is one that is not a dictionary, and $null is not one.
     .PARAMETER Request
         The request the fake answered, as New-CommandLineRequest makes it.
     .PARAMETER Answer
@@ -58,7 +56,12 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
     $errors = @(Split-CommandLineOutputLine -Text $errorText)
 
     if ($fields.Contains('Started') -and -not $fields['Started']) {
-        $reason = @($output | Where-Object { $_ -match '\S' })
+        if ($output.Count -gt 0) {
+            throw 'A fake answered Output for a command that did not start, which a real call cannot do. ' +
+                'Give the reason as ErrorOutput.'
+        }
+
+        $reason = @($errors | Where-Object { $_ -match '\S' })
         if ($reason.Count -eq 0) {
             $reason = "'$($Request.Command)' is not a program on PATH, and not the path to one."
         }
@@ -79,10 +82,6 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
         $exitCode = [int]$fields['ExitCode']
     }
 
-    if (-not $Request.SeparateStderr) {
-        $output = $output + $errors
-        $errors = @()
-    }
 
     return @{
         Started     = $true

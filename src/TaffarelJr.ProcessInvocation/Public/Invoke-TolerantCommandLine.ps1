@@ -8,8 +8,11 @@ function Invoke-TolerantCommandLine {
     .DESCRIPTION
         For a read whose failure must not end the run, but must not be mistaken
         for an answer either: the exit code is reported rather than discarded,
-        and the output is kept whatever it was - some tools write their error
-        bodies to stdout, and a caller may need to read them.
+        and the output is kept whatever it was. Output is what the command
+        wrote to stdout and ErrorOutput what it wrote to stderr, always apart,
+        so a warning cannot end up in what a caller parses. Which of the two a
+        tool explains a failure on is up to the tool: some write their error
+        bodies to stdout.
 
         What the command printed comes back exactly as printed: run it through
         Hide-UrlCredential, a line at a time, before showing it.
@@ -17,8 +20,8 @@ function Invoke-TolerantCommandLine {
         Nothing the command does makes this throw. A command that cannot be
         started at all - not found, not executable, or no such working
         directory - reports Started and Ok as false with ExitCode 127, the
-        shell's own "command not found", and the reason as its only output,
-        with any credential a URL in it carries hidden. What still throws is a
+        shell's own "command not found", and the reason in ErrorOutput, with
+        any credential a URL in it carries hidden. What still throws is a
         mistake in the call itself, such as a -WorkingDirectory on another
         provider. Such a throw is a terminating error for this call, and under
         -ErrorAction SilentlyContinue or Ignore it still ends the call.
@@ -40,9 +43,8 @@ function Invoke-TolerantCommandLine {
         argument at ; , and =, and drops an empty one, so the batch file's own
         %1 and %2 can be shifted.
 
-        Merged output is all of stdout followed by all of stderr. Resets
-        $LASTEXITCODE to 0 before returning, so a tolerated failure does not
-        leave a phantom behind for a later, unrelated check to trip on.
+        $LASTEXITCODE is reset to 0 before this returns, so a tolerated failure
+        does not leave a phantom behind for a later, unrelated check to trip on.
 
         With -Verbose, the command line is written to the verbose stream before
         the command runs, with credentials a URL carries and the values of
@@ -83,27 +85,24 @@ function Invoke-TolerantCommandLine {
         that times out reports Ok as false, TimedOut as true, and ExitCode 124,
         the code GNU timeout uses, with whatever the command had printed by
         then.
-    .PARAMETER SeparateStderr
-        Returns stderr as ErrorOutput instead of merging it into Output.
     .PARAMETER Mask
         Values to hide in the verbose line, as Hide-MaskedValue hides them, and
-        in the message of a throw that names the working directory. What the
-        command printed, and the reason a command could not be started, come
-        back exactly as they are, so pass them through Hide-MaskedValue before
-        showing them. A value of fewer than four characters is ignored, and so
-        is $null or an empty entry. Plain text only: a SecureString is refused,
-        since it would hide just its type name. Give a secret by variable:
-        PowerShell's own error view quotes the line of the calling script, so a
-        secret written in it is shown there.
+        in the message of a throw that names the working directory. Output and
+        ErrorOutput come back with the values still in them, so pass them
+        through Hide-MaskedValue before showing them. A value of fewer than
+        four characters is ignored, and so is $null or an empty entry. Plain
+        text only: a SecureString is refused, since it would hide just its type
+        name. Give a secret by variable: PowerShell's own error view quotes the
+        line of the calling script, so a secret written in it is shown there.
     .INPUTS
         None.
     .OUTPUTS
         System.Collections.Hashtable. Ok (bool), Started (bool, false only when
-        the command could not be run at all), ExitCode (int), Output
-        (string[]), ErrorOutput (string[], empty unless -SeparateStderr), and
-        TimedOut (bool). The arrays are never $null.
+        the command could not be run at all), ExitCode (int), Output (string[],
+        its stdout), ErrorOutput (string[], its stderr, or the reason it could
+        not be run), and TimedOut (bool). The arrays are never $null.
     .EXAMPLE
-        $read = Invoke-TolerantCommandLine 'git' @('rev-parse', '--show-toplevel') -SeparateStderr
+        $read = Invoke-TolerantCommandLine 'git' @('rev-parse', '--show-toplevel')
         if (-not $read.Started) {
             throw 'git is not installed.'
         }
@@ -146,8 +145,6 @@ function Invoke-TolerantCommandLine {
         [ValidateRange(1, 86400)]
         [int]$TimeoutSeconds,
 
-        [switch]$SeparateStderr,
-
         [object[]]$Mask
     )
 
@@ -163,10 +160,9 @@ function Invoke-TolerantCommandLine {
     }
 
     $capture = @{
-        Command        = $Command
-        Arguments      = $Argument
-        SeparateStderr = $SeparateStderr
-        Mask           = $masks
+        Command   = $Command
+        Arguments = $Argument
+        Mask      = $masks
     }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {

@@ -11,7 +11,7 @@ Import-Module $modulePath
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
-$answer = @{ Started = $false; Output = "first reason`n`nsecond reason" }
+$answer = @{ Started = $false; ErrorOutput = "first reason`n`nsecond reason" }
 
 # Act
 $run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
@@ -22,7 +22,7 @@ $result = $run.Output[0]
 # Assert
 Assert-Equal -Expected $false -Actual $result.Started -Message 'A command that did not start is reported as not started'
 Assert-Equal -Expected 127 -Actual $result.ExitCode -Message 'with exit code 127'
-Assert-Equal -Expected @('first reason', 'second reason') -Actual $result.Output `
+Assert-Equal -Expected @('first reason', 'second reason') -Actual $result.ErrorOutput `
     -Message 'and a reason with an empty line in it keeps its text lines, instead of throwing'
 
 exit (Complete-TestRun)

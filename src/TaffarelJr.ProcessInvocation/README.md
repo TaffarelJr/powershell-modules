@@ -31,11 +31,11 @@ $read.Ok        # True inside a repository, False outside one
 $read.Output    # one string per line git printed: the repository's folder
 ```
 
-`Invoke-CommandLine` returns the output, one line at a time,
-and throws when the command fails.
+`Invoke-CommandLine` returns what the command wrote to stdout,
+one line at a time, and throws when it fails.
 The message says what was being attempted and why it failed:
 the command line, quoted so it can be pasted back into PowerShell,
-the exit code, and what the command printed.
+the exit code, and what the command printed, stdout and then stderr.
 Wrap the call in `@()` to collect the lines as an array:
 one line, or none, would otherwise come back as a string or `$null`.
 
@@ -48,13 +48,15 @@ Use it where a non-zero exit is an error.
 Where the failure is itself an answer, use `Invoke-TolerantCommandLine`,
 which never throws for what the command does.
 It returns a hashtable with `Ok`, `Started`, `ExitCode`, `Output`,
-`ErrorOutput`, and `TimedOut`:
+`ErrorOutput`, and `TimedOut`.
+`Output` is what the command wrote to stdout
+and `ErrorOutput` what it wrote to stderr, always apart,
+so a warning cannot end up in what you parse.
 `Started` is false only when the command could not be run at all,
-and then `ExitCode` is 127 and `Output` holds the reason.
+and then `ExitCode` is 127 and `ErrorOutput` holds the reason.
 
 ```powershell
-$read = Invoke-TolerantCommandLine -Command 'git' `
-    -Argument @('rev-parse', '--show-toplevel') -SeparateStderr
+$read = Invoke-TolerantCommandLine -Command 'git' -Argument @('rev-parse', '--show-toplevel')
 if (-not $read.Started) {
     throw 'git is not installed.'
 }
@@ -62,8 +64,6 @@ if (-not $read.Started) {
 $root = if ($read.Ok) { $read.Output[0] }
 ```
 
-`-SeparateStderr` keeps stderr out of `Output`,
-for a command whose output you parse.
 `-StdIn` pipes text to the command instead of putting it in its arguments,
 and `-WorkingDirectory` says where it runs.
 
@@ -126,7 +126,7 @@ A message that can hold either goes through both.
   `ACTIVITY failed: could not run COMMAND (REASON)`.
   `Invoke-TolerantCommandLine` reports it as `Started` false
   with `ExitCode` 127, the shell's own "command not found",
-  and the reason as its only output.
+  and the reason in `ErrorOutput`.
   On Windows a file whose extension is not in `PATHEXT`, such as a `.txt`,
   is not a program and is reported the same way, never opened.
 - `$LASTEXITCODE` is left holding the command's exit code
@@ -175,7 +175,10 @@ A message that can hold either goes through both.
   or pass the value through `-StdIn`, `-Environment`, or a file.
   cmd.exe also splits an argument at `;` `,` and `=`, and drops an empty one,
   so the batch file's own `%1` and `%2` can be shifted.
-- Merged output is all of stdout followed by all of stderr.
+- Many tools write progress or a warning to stderr even when they succeed.
+  `Invoke-CommandLine` shows stderr only in a failure message,
+  so a call that needs it from a command that succeeds
+  uses `Invoke-TolerantCommandLine`.
 - `-Verbose` writes the command line to the verbose stream before the command
   runs, with the credential a URL carries and the `-Mask` values hidden.
   What goes to `-StdIn` is never shown.
@@ -194,8 +197,7 @@ A message that can hold either goes through both.
   not as a command that could not be started.
   A request has `Command` as the caller gave it, `Arguments`, `StdIn`,
   `WorkingDirectory` in full, `Environment`, and `TimeoutSeconds`,
-  each `$null` when the call did not give it;
-  and `SeparateStderr`, true or false.
+  each `$null` when the call did not give it.
   It is a copy, and never holds `-Mask`, because a mask is a secret.
   An answer is a dictionary of any kind,
   its keys matched without regard to case,
@@ -203,10 +205,11 @@ A message that can hold either goes through both.
   each optional, and an empty one is a success that printed nothing.
   A text is split into lines as a process's is.
   An answer that is not a dictionary, `$null` included, is refused,
-  and so is one that says `TimedOut` for a call that gave no `-TimeoutSeconds`,
-  which a real call cannot do.
-  The reason of a command that did not start is shown
-  with the credential a URL in it carries hidden.
+  and so is one a real call could not have:
+  `TimedOut` for a call that gave no `-TimeoutSeconds`,
+  or `Output` from a command that did not start.
+  The reason a command did not start is the answer's `ErrorOutput`,
+  shown with the credential a URL in it carries hidden.
   The checks that come before a command is looked for still run:
   an `-Environment` name that cannot be a variable's,
   a `-WorkingDirectory` that does not exist, and the verbose line.

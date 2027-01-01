@@ -10,21 +10,24 @@ Import-Module $modulePath
 . (Join-Path $PSScriptRoot '..' 'TestKitTestHelper.ps1')
 $here = [System.IO.Path]::GetTempPath()
 $domain = [AppDomain]::CurrentDomain
-$noFake = { param($command) "Use-FakeCommandLine has no fake for '$command'." }
+$notFaked = {
+    param($command)
+    @{ Started = $false; ErrorOutput = "Use-FakeCommandLine has no fake for '$command'." }
+}
 
 #───────────────────────────────────────────────────────────────────────────────
 $program = Join-Path $here 'bin' 'gh'
 $namings = @(
-    @{ Case = 'a call in capitals'; Fake = 'gh'; Called = 'GH'; Output = 'hit' }
-    @{ Case = 'a call that starts the fake''s name'; Fake = 'gh'; Called = 'g'; Output = (& $noFake 'g') }
-    @{ Case = 'a call with .exe'; Fake = 'gh'; Called = 'gh.exe'; Output = (& $noFake 'gh.exe') }
-    @{ Case = 'a fake in capitals'; Fake = 'GH'; Called = 'gh'; Output = 'hit' }
-    @{ Case = 'a fake that starts the call''s name'; Fake = 'g'; Called = 'gh'; Output = (& $noFake 'gh') }
-    @{ Case = 'a fake with .exe'; Fake = 'gh.exe'; Called = 'gh'; Output = (& $noFake 'gh') }
-    @{ Case = 'a full path'; Fake = 'gh'; Called = $program; Output = (& $noFake $program) }
-    @{ Case = 'another version'; Fake = 'python3.11'; Called = 'python3.12'; Output = (& $noFake 'python3.12') }
-    @{ Case = 'mixed case on both sides'; Fake = 'Git'; Called = 'gIT'; Output = 'hit' }
-    @{ Case = 'the same name'; Fake = 'gh'; Called = 'gh'; Output = 'hit' }
+    @{ Case = 'a call in capitals'; Fake = 'gh'; Called = 'GH'; Answer = @{ Output = 'hit' } }
+    @{ Case = 'a call that starts the fake''s name'; Fake = 'gh'; Called = 'g'; Answer = (& $notFaked 'g') }
+    @{ Case = 'a call with .exe'; Fake = 'gh'; Called = 'gh.exe'; Answer = (& $notFaked 'gh.exe') }
+    @{ Case = 'a fake in capitals'; Fake = 'GH'; Called = 'gh'; Answer = @{ Output = 'hit' } }
+    @{ Case = 'a fake that starts the call''s name'; Fake = 'g'; Called = 'gh'; Answer = (& $notFaked 'gh') }
+    @{ Case = 'a fake with .exe'; Fake = 'gh.exe'; Called = 'gh'; Answer = (& $notFaked 'gh') }
+    @{ Case = 'a full path'; Fake = 'gh'; Called = $program; Answer = (& $notFaked $program) }
+    @{ Case = 'another version'; Fake = 'python3.11'; Called = 'python3.12'; Answer = (& $notFaked 'python3.12') }
+    @{ Case = 'mixed case on both sides'; Fake = 'Git'; Called = 'gIT'; Answer = @{ Output = 'hit' } }
+    @{ Case = 'the same name'; Fake = 'gh'; Called = 'gh'; Answer = @{ Output = 'hit' } }
 )
 foreach ($row in $namings) {
     # Arrange
@@ -34,7 +37,7 @@ foreach ($row in $namings) {
     $answer = $fake.Respond((New-FakeRequest -Command $row.Called))
 
     # Assert
-    Assert-Equal -Expected $row.Output -Actual $answer['Output'] `
+    Assert-Equal -Expected $row.Answer -Actual $answer `
         -Message "A fake for '$($row.Fake)' and a call to '$($row.Called)': $($row.Case)"
 }
 
@@ -46,8 +49,8 @@ $fake = New-FakeCommandLineForTest -Fake @(@{ Command = 'zz-tool' })
 $answer = $fake.Respond((New-FakeRequest -Command 'zz-other' -Argument 'x'))
 
 # Assert
-Assert-Equal -Expected $false -Actual $answer['Started'] -Message 'A call to a command no fake names is not started'
-Assert-Equal -Expected (& $noFake 'zz-other') -Actual $answer['Output'] -Message 'with a reason that names the command'
+Assert-Equal -Expected (& $notFaked 'zz-other') -Actual $answer `
+    -Message 'A call to a command no fake names is not started, with a reason that names the command'
 Assert-Equal -Expected 1 -Actual $fake.Calls.Count -Message 'and is recorded all the same'
 
 #───────────────────────────────────────────────────────────────────────────────

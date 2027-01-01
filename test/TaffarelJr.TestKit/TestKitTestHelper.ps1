@@ -154,8 +154,7 @@ function New-FakeRequest {
     <#
     .SYNOPSIS
         Builds the request ProcessInvocation hands the fake: Command,
-        Arguments, StdIn, WorkingDirectory, Environment, TimeoutSeconds and
-        SeparateStderr.
+        Arguments, StdIn, WorkingDirectory, Environment and TimeoutSeconds.
     .PARAMETER Command
         The program, as a caller would name it.
     .PARAMETER Argument
@@ -199,7 +198,6 @@ function New-FakeRequest {
         WorkingDirectory = $PSBoundParameters.ContainsKey('WorkingDirectory') ? $WorkingDirectory : $null
         Environment      = $Environment
         TimeoutSeconds   = $PSBoundParameters.ContainsKey('TimeoutSeconds') ? $TimeoutSeconds : $null
-        SeparateStderr   = $false
     }
 }
 

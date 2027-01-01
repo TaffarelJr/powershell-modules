@@ -41,7 +41,7 @@ Assert-Equal -Expected 3 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCOD
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; ErrorOutput = 'gone' } } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Running it'
     }
@@ -82,7 +82,6 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
         Argument         = 'api', 'a b'
         Command          = 'zz-tool'
         Environment      = $environment
-        SeparateStderr   = $true
         StdIn            = 'body'
         TimeoutSeconds   = 30
         WorkingDirectory = $here
@@ -100,7 +99,6 @@ Assert-Equal -Expected (Convert-Path -LiteralPath $here) -Actual $request.Workin
     -Message 'and its working directory, in full'
 Assert-Equal -Expected 'sentinel' -Actual $request.Environment['ZZ_ONE'] -Message 'and its environment'
 Assert-Equal -Expected 30 -Actual $request.TimeoutSeconds -Message 'and its timeout'
-Assert-Equal -Expected $true -Actual $request.SeparateStderr -Message 'and whether stderr is kept apart'
 Assert-Equal -Expected $null -Actual $request.PSObject.Properties['Kind'] `
     -Message 'and nothing about what kind of command it is, which no fake looked for'
 
@@ -131,7 +129,6 @@ Assert-Equal -Expected $null -Actual $request.StdIn -Message 'and no stdin'
 Assert-Equal -Expected $null -Actual $request.WorkingDirectory -Message 'and no working directory'
 Assert-Equal -Expected $null -Actual $request.Environment -Message 'and no environment'
 Assert-Equal -Expected $null -Actual $request.TimeoutSeconds -Message 'and no timeout'
-Assert-Equal -Expected $false -Actual $request.SeparateStderr -Message 'and stderr merged'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -195,7 +192,7 @@ Assert-Throws -ScriptBlock {
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
-$answer = @{ Started = $false; Output = 'no route to https://u:SENTINEL_SECRET_123@h.example/o/r' }
+$answer = @{ Started = $false; ErrorOutput = 'no route to https://u:SENTINEL_SECRET_123@h.example/o/r' }
 
 # Act
 $run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {

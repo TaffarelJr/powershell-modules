@@ -38,8 +38,12 @@ function Invoke-CommandLine {
         argument at ; , and =, and drops an empty one, so the batch file's own
         %1 and %2 can be shifted.
 
-        Merged output is all of stdout followed by all of stderr. $LASTEXITCODE
-        is left holding the command's exit code.
+        Only stdout is returned, so a warning or progress the command writes to
+        stderr cannot end up in what the caller parses. A failure message shows
+        both, stdout first. To read what a command that succeeds writes to
+        stderr, use Invoke-TolerantCommandLine, which returns each on its own.
+
+        $LASTEXITCODE is left holding the command's exit code.
 
         With -Verbose, the command line is written to the verbose stream before
         the command runs, with credentials and -Mask values hidden as in a
@@ -87,9 +91,6 @@ function Invoke-CommandLine {
         throws, leaving $LASTEXITCODE at 124. One whose own parent has already
         exited cannot be found and keeps running, and the call gives up on the
         output it holds open after a short grace.
-    .PARAMETER SeparateStderr
-        Returns only stdout, so a warning on stderr cannot end up in what the
-        caller parses. Stderr still appears in a failure message.
     .PARAMETER Mask
         Values to hide wherever this command shows them: in the failure message
         - the activity, each word of the command line, the reason, and each
@@ -104,7 +105,7 @@ function Invoke-CommandLine {
     .INPUTS
         None.
     .OUTPUTS
-        System.String. The command's output, one line at a time. Wrap the call
+        System.String. The command's stdout, one line at a time. Wrap the call
         in @() to collect it as an array: one line, or none, would otherwise
         come back as a string or $null.
     .EXAMPLE
@@ -156,8 +157,6 @@ function Invoke-CommandLine {
         [ValidateRange(1, 86400)]
         [int]$TimeoutSeconds,
 
-        [switch]$SeparateStderr,
-
         [object[]]$Mask
     )
 
@@ -173,10 +172,9 @@ function Invoke-CommandLine {
     }
 
     $capture = @{
-        Command        = $Command
-        Arguments      = $Argument
-        SeparateStderr = $SeparateStderr
-        Mask           = $masks
+        Command   = $Command
+        Arguments = $Argument
+        Mask      = $masks
     }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {

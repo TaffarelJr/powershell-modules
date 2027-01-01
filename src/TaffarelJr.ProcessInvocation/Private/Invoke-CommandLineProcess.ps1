@@ -19,11 +19,10 @@ function Invoke-CommandLineProcess {
         writes UTF-8 only while the console is pinned to it, which is
         Invoke-CommandLineCapture's job: this function leaves the console alone.
 
-        Stdout and stderr stay separate pipes: when they are merged, all of
-        stdout comes first, then all of stderr. Each pipe is copied into memory by
-        .NET as the process writes, whatever the loop is doing, so a program
-        that writes a lot is never held up by PowerShell, and two pipes cannot
-        deadlock on a full buffer.
+        Each of stdout and stderr is a pipe of its own, copied into memory in
+        the background as the process writes, whatever the loop is doing, so a
+        program that writes a lot is never held up by PowerShell, and two pipes
+        cannot deadlock on a full buffer.
 
         The wait happens one task at a time, in short slices, so stopping the
         pipeline, with Ctrl+C say, lands within a moment, and a process still
@@ -56,15 +55,13 @@ function Invoke-CommandLineProcess {
     .PARAMETER TimeoutSeconds
         How long the whole call may take before the process is killed. Zero
         waits for ever.
-    .PARAMETER SeparateStderr
-        Keeps stderr out of Output and returns it as ErrorOutput.
     .PARAMETER KillGraceMilliseconds
         How long a killed process is given to close its output pipes before the
         call gives up on the output still held open.
     .OUTPUTS
         A hashtable: Started, ExitCode, Output, ErrorOutput, and TimedOut. A
         process that could not be started has Started $false, ExitCode 127, and
-        the reason as Output; a timed-out one has TimedOut $true and ExitCode
+        the reason as ErrorOutput; a timed-out one has TimedOut $true and ExitCode
         124, the code GNU timeout uses.
     #>
     [SuppressMessageAttribute(
@@ -86,8 +83,6 @@ function Invoke-CommandLineProcess {
         [IDictionary]$Environment,
 
         [int]$TimeoutSeconds,
-
-        [switch]$SeparateStderr,
 
         [ValidateRange('NonNegative')]
         [int]$KillGraceMilliseconds = 2000
@@ -182,10 +177,6 @@ function Invoke-CommandLineProcess {
     $decoder = [UTF8Encoding]::new($false)
     $outputLines = @(Split-CommandLineOutputLine -Text $decoder.GetString($outputBytes.ToArray()))
     $errorLines = @(Split-CommandLineOutputLine -Text $decoder.GetString($errorBytes.ToArray()))
-    if (-not $SeparateStderr) {
-        $outputLines += $errorLines
-        $errorLines = @()
-    }
 
     return @{
         Started     = $true
