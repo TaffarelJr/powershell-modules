@@ -68,6 +68,39 @@ function Get-ChildArgument {
     return @('-NoProfile', '-NonInteractive', '-File', $Script) + $Argument
 }
 
+function Get-ProcessNamedInFile {
+    <#
+    .SYNOPSIS
+        Waits for a script to write a process id to a file, then returns that
+        process.
+    .PARAMETER Path
+        The file the script writes the id to, on a line of its own.
+    .OUTPUTS
+        The process. Kill and dispose it when the test is done.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Diagnostics.Process])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $text = Get-Content -LiteralPath $Path -Raw -ErrorAction Ignore
+        if ($text -match '\A(\d+)\r?\n') {
+            $process = Get-Process -Id $Matches[1]
+            # An open handle keeps the id from being given to another process.
+            $null = $process.SafeHandle
+            return $process
+        }
+
+        Start-Sleep -Milliseconds 50
+    }
+
+    throw "No process id was written to '$Path' in time."
+}
+
 function Use-FakeInSlot {
     <#
     .SYNOPSIS
