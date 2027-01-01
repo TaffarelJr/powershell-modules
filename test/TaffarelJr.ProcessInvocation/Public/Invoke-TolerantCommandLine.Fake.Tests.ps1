@@ -72,7 +72,7 @@ $run = Use-FakeInSlot -Respond { @{ Started = $false } } -ScriptBlock {
 }
 
 # Assert
-Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path to one.") -Actual $run.Output[0].Output `
+Assert-Equal -Expected @("'zz-tool' is not a program on PATH, and not the path to one.") -Actual $run.Output[0].Output `
     -Message 'An answer that gives no reason gets the usual one'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -134,15 +134,5 @@ Assert-Throws -ScriptBlock {
     }
 } -MessageLike '*must answer with a dictionary*' -Message 'An answer that is not a dictionary is refused, not reported'
 
-#───────────────────────────────────────────────────────────────────────────────
-# Arrange
-$stopParsing = '--%'
-
-# Act / Assert
-Assert-Throws -ScriptBlock {
-    Use-FakeInSlot -Respond { @{} } -ScriptBlock {
-        Invoke-TolerantCommandLine -Command 'zz-tool' -Argument $stopParsing
-    }
-} -MessageLike "*Argument 1 is '--%'*" -Message 'A program given --% through the call operator is refused, not reported'
 
 exit (Complete-TestRun)

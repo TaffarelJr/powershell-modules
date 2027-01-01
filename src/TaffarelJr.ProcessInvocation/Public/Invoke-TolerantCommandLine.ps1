@@ -15,15 +15,16 @@ function Invoke-TolerantCommandLine {
         Hide-UrlCredential, a line at a time, before showing it.
 
         Nothing the command does makes this throw. A command that cannot be
-        started at all - not found, not executable, given arguments a
-        PowerShell command cannot bind, or no such working directory - reports
-        Started and Ok as false with ExitCode 127, the shell's own "command not
-        found", and the reason as its only output, with any credential a URL in
-        it carries hidden. What still throws is a mistake in the call itself,
-        such as a -WorkingDirectory on another provider, and an error raised by
-        a PowerShell function or script run as the command, just as calling it
-        directly would. Such a throw is a terminating error for this call, and
-        under -ErrorAction SilentlyContinue or Ignore it still ends the call.
+        started at all - not found, not executable, or no such working
+        directory - reports Started and Ok as false with ExitCode 127, the
+        shell's own "command not found", and the reason as its only output,
+        with any credential a URL in it carries hidden. What still throws is a
+        mistake in the call itself, such as a -WorkingDirectory on another
+        provider. Such a throw is a terminating error for this call, and under
+        -ErrorAction SilentlyContinue or Ignore it still ends the call.
+
+        It runs external programs only: a PowerShell function, alias, cmdlet,
+        or script of the same name is never run.
 
         The command never reads the console: with no -StdIn its input is
         already at its end, so a tool that asks a question reads no answer
@@ -35,15 +36,11 @@ function Invoke-TolerantCommandLine {
         comes back garbled.
 
         An argument that cmd.exe would act on, any of " & | < > ^ %, is refused
-        with a throw for a batch file. So is an argument that is exactly --%
-        for a program, because PowerShell drops it there, unless -Environment
-        or -TimeoutSeconds runs the program directly, which passes it as it is.
-        cmd.exe also splits a batch file's argument at ; , and =, and drops an
-        empty one, so the batch file's own %1 and %2 can be shifted.
+        with a throw for a batch file. cmd.exe also splits a batch file's
+        argument at ; , and =, and drops an empty one, so the batch file's own
+        %1 and %2 can be shifted.
 
-        Merged output keeps the order the lines arrived in. With -Environment or
-        -TimeoutSeconds the command runs as a process of its own, and merged
-        output is then all of stdout followed by all of stderr. Resets
+        Merged output is all of stdout followed by all of stderr. Resets
         $LASTEXITCODE to 0 before returning, so a tolerated failure does not
         leave a phantom behind for a later, unrelated check to trip on.
 
@@ -56,19 +53,14 @@ function Invoke-TolerantCommandLine {
         This command has no -WhatIf of its own: it runs what the caller hands
         it, so the caller that decided to change something holds the guard.
     .PARAMETER Command
-        The command to run. A PowerShell function or alias of the same name
-        runs ahead of an executable, as it would typed at the prompt. A
-        function, cmdlet, or script run as the command gets no pipeline input
-        unless -StdIn is given, so it binds as it would called directly. A
-        relative path is looked up where the command runs: in -WorkingDirectory
-        when one is given. A wildcard character in it is part of the name, not
-        a pattern.
+        The program to run: a name to find on PATH, or a path. A PowerShell
+        function, alias, cmdlet, or script of the same name is never run; for a
+        script, run pwsh with -File. A relative path is looked up where the
+        command runs: in -WorkingDirectory when one is given. A wildcard
+        character in it is part of the name, not a pattern.
     .PARAMETER Argument
         One element per argument, as an explicit array; -Arguments is an alias.
-        The arguments of a PowerShell function, cmdlet, or script are
-        positional: @('-Y', 'why') binds '-Y' as the first positional value,
-        not as the parameter -Y. An empty string, an empty array, and $null are
-        all allowed.
+        An empty string, an empty array, and $null are all allowed.
     .PARAMETER StdIn
         Piped to the command instead of appearing in its arguments, as UTF-8
         with no byte order mark, followed by a line break. A command that exits
@@ -82,17 +74,15 @@ function Invoke-TolerantCommandLine {
     .PARAMETER Environment
         Variables set for the command alone, over a copy of this process's; a
         $null value removes one. A name that is empty, blank, or contains '='
-        cannot be a variable's and is refused with a throw. The command is then
-        run directly, so it must be an executable, not a PowerShell function,
-        alias, or script.
+        cannot be a variable's and is refused with a throw.
     .PARAMETER TimeoutSeconds
         How long the whole call may take, 1 to 86400 seconds, before the
         command is killed, along with the processes it started; one whose own
         parent has already exited cannot be found and keeps running, and the
-        call gives up on the output it holds open after a short grace. Like
-        -Environment, it runs the command directly. A call that times out
-        reports Ok as false, TimedOut as true, and ExitCode 124, the code GNU
-        timeout uses, with whatever the command had printed by then.
+        call gives up on the output it holds open after a short grace. A call
+        that times out reports Ok as false, TimedOut as true, and ExitCode 124,
+        the code GNU timeout uses, with whatever the command had printed by
+        then.
     .PARAMETER SeparateStderr
         Returns stderr as ErrorOutput instead of merging it into Output.
     .PARAMETER Mask

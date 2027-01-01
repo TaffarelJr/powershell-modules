@@ -1,4 +1,4 @@
-function Assert-BatchFileArgument {
+function Assert-BatchFileArgumentHasNoCmdMetacharacter {
     <#
     .SYNOPSIS
         Throws when a Windows batch file would be given an argument that cmd.exe
@@ -12,36 +12,30 @@ function Assert-BatchFileArgument {
         joined into one command line, where a % in one can pair with a % in the
         next.
 
-        Arguments without them are left alone, and so is every command that is
+        Arguments without them are left alone, and so is every program that is
         not a batch file.
-    .PARAMETER Kind
-        What the command is, as Get-CommandLineKind says. Only BatchFile is
-        checked.
-    .PARAMETER Name
-        The batch file, for the message.
+    .PARAMETER Program
+        The name or path of the program, which Test-IsBatchFile judges.
     .PARAMETER Arguments
         The arguments it is about to get.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [ValidateSet('BatchFile', 'Other', 'Program')]
-        [string]$Kind,
-
-        [string]$Name,
+        [string]$Program,
 
         [AllowEmptyCollection()]
         [AllowEmptyString()]
         [string[]]$Arguments = @()
     )
 
-    if ($Kind -ne 'BatchFile') {
+    if (-not (Test-IsBatchFile -Path $Program)) {
         return
     }
 
     for ($i = 0; $i -lt $Arguments.Count; $i++) {
         if ($Arguments[$i] -match '["&|<>^%]') {
-            $shown = Hide-UrlCredential -Text $Name
+            $shown = Hide-UrlCredential -Text $Program
             throw "Argument $($i + 1) for the batch file '$shown' holds one of "" & | < > ^ %." +
             ' cmd.exe parses a batch file''s arguments again,' +
             ' where those characters would run commands, redirect, or expand variables.' +

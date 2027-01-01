@@ -106,7 +106,7 @@ Assert-Equal -Expected @('no such tool') -Actual $result.Output -Message 'and th
 $result = & $module $convert @{ Started = $false }
 
 # Assert
-Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path to one.") -Actual $result.Output `
+Assert-Equal -Expected @("'zz-tool' is not a program on PATH, and not the path to one.") -Actual $result.Output `
     -Message 'A command that did not start, with no reason given, names the command'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -128,7 +128,7 @@ Assert-Equal -Expected @('first', 'second') -Actual $result.Output -Message 'A b
 $result = & $module $convert @{ Started = $false; Output = "`n" }
 
 # Assert
-Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path to one.") -Actual $result.Output `
+Assert-Equal -Expected @("'zz-tool' is not a program on PATH, and not the path to one.") -Actual $result.Output `
     -Message 'A reason of blank lines only is no reason, so the usual one is given'
 
 #───────────────────────────────────────────────────────────────────────────────

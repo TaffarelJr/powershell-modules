@@ -11,7 +11,7 @@ function Get-NotStartedResult {
         reason was given".
     .OUTPUTS
         The result as a hashtable with the same keys as
-        ConvertTo-CommandLineResult returns, and Started false.
+        Invoke-CommandLineProcess returns, and Started false.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]

@@ -37,7 +37,7 @@ try {
     $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -TimeoutSeconds 120)
 
     # Assert
-    Assert-Equal -Expected @('one', 'two') -Actual $lines -Message 'A command run directly returns its output lines too'
+    Assert-Equal -Expected @('one', 'two') -Actual $lines -Message 'A time limit it does not reach changes nothing'
     Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -48,16 +48,6 @@ try {
     Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument } `
         -MessageLike $failureLike `
         -Message 'A non-zero exit throws the activity, the command line, the exit code and both streams'
-    Assert-Equal -Expected 3 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at the exit code'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Emit -Argument '3', 'out line', 'err line'
-
-    # Act / Assert
-    Assert-Throws -ScriptBlock {
-        Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -TimeoutSeconds 120
-    } -MessageLike $failureLike -Message 'A command run directly fails with the same message'
     Assert-Equal -Expected 3 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at the exit code'
 
     #───────────────────────────────────────────────────────────────────────────
@@ -95,33 +85,11 @@ try {
     $argument = Get-ChildArgument -Script $scripts.StdIn
 
     # Act
-    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument `
-            -StdIn 'SENTINEL_TEXT' -TimeoutSeconds 120)
-
-    # Assert
-    Assert-Equal -Expected ('"SENTINEL_TEXT' + [Environment]::NewLine.Replace("`r", '\r').Replace("`n", '\n') + '"') `
-        -Actual $lines[0] -Message 'A command run directly gets -StdIn the same way'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    $argument = Get-ChildArgument -Script $scripts.StdIn
-
-    # Act
     $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument)
 
     # Assert
     Assert-Equal -Expected '""' -Actual $lines[0] `
         -Message 'Without -StdIn the command reads an input that is already at its end'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    $argument = Get-ChildArgument -Script $scripts.StdIn
-
-    # Act
-    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -TimeoutSeconds 120)
-
-    # Assert
-    Assert-Equal -Expected '""' -Actual $lines[0] -Message 'A command run directly does too'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
@@ -134,18 +102,6 @@ try {
 
     # Assert
     Assert-Equal -Expected @('True') -Actual $lines -Message '-WorkingDirectory is where the command runs'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    Set-Content -LiteralPath (Join-Path $scripts.Folder 'marker.txt') -Value 'x'
-    $argument = '-NoProfile', '-NonInteractive', '-Command', 'Test-Path -LiteralPath marker.txt'
-
-    # Act
-    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument `
-            -WorkingDirectory $scripts.Folder -TimeoutSeconds 120)
-
-    # Assert
-    Assert-Equal -Expected @('True') -Actual $lines -Message 'A command run directly runs there too'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
@@ -180,37 +136,59 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Echo -Argument $awkward
+    $raw = Join-Path $scripts.Folder 'raw.ps1'
+    $body = '[Environment]::GetCommandLineArgs()[-3..-1] | ConvertTo-Json -Compress'
+    Set-Content -LiteralPath $raw -Value $body
+    $argument = Get-ChildArgument -Script $raw -Argument 'a', '--%', 'b'
 
     # Act
-    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -TimeoutSeconds 120)
+    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument)
 
     # Assert
-    Assert-Equal -Expected $awkwardJson -Actual $lines[0] -Message 'A command run directly gets the same words'
+    Assert-Equal -Expected '["a","--%","b"]' -Actual $lines[0] `
+        -Message 'PowerShell''s stop-parsing token is an argument like any other'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Echo -Argument '--%'
+    $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', 'the program', ''
+    function global:pwsh { 'the function' }
+    try {
+        # Act
+        $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument)
+    }
+    finally {
+        Remove-Item -LiteralPath Function:\pwsh
+    }
 
+    # Assert
+    Assert-Equal -Expected @('the program') -Actual $lines `
+        -Message 'A function with the program''s name is not what runs'
+
+    #───────────────────────────────────────────────────────────────────────────
+    # Arrange
+    Set-Alias -Name pwsh -Value Get-Date -Scope Global
+    $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', 'the program', ''
+    try {
+        # Act
+        $lines = @(Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument)
+    }
+    finally {
+        Remove-Item -LiteralPath Alias:\pwsh
+    }
+
+    # Assert
+    Assert-Equal -Expected @('the program') -Actual $lines -Message 'and neither is an alias'
+
+    #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
-    Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument } `
-        -MessageLike '*Argument * is ''--%''*' `
-        -Message 'An argument that is exactly --% is refused for a program'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Echo -Argument '--%'
-
-    # Act
-    $null = Invoke-CommandLine -Activity 'Probing' -Command 'pwsh' -Argument $argument -TimeoutSeconds 120
-
-    # Assert
-    Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'A program run directly is not refused for --%'
+    Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'Get-Date' } `
+        -MessageLike 'Probing failed: could not run Get-Date (*not a program on PATH*)' `
+        -Message 'A PowerShell command is not a program, so it could not start'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act / Assert
     Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command 'zz-no-such-tool-contract' } `
-        -MessageLike 'Probing failed: could not run zz-no-such-tool-contract (*not a command on PATH*)' `
+        -MessageLike 'Probing failed: could not run zz-no-such-tool-contract (*not a program on PATH*)' `
         -Message 'A command that is not found throws the reason, not an exit code'
 
     #───────────────────────────────────────────────────────────────────────────

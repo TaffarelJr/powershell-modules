@@ -8,23 +8,19 @@ using namespace System.Threading.Tasks
 function Invoke-CommandLineProcess {
     <#
     .SYNOPSIS
-        Runs an executable directly, as its own process, and returns its exit
-        code and output.
+        Runs a program as its own process, and returns its exit code and
+        output.
     .DESCRIPTION
-        Not exported. The path Invoke-CommandLineCapture takes when a call needs
-        what PowerShell's call operator cannot give: a timeout the process can
-        be killed on, or an environment that belongs to the child alone.
-        The program is started through System.Diagnostics.Process,
-        so it must be an executable: a PowerShell function, alias,
-        or script is not supported here.
+        Not exported. The program is started through
+        System.Diagnostics.Process, which can give it an environment of its own
+        and kill it when its time is up.
 
         Output is read as UTF-8. A child that encodes to the console's code page
         writes UTF-8 only while the console is pinned to it, which is
         Invoke-CommandLineCapture's job: this function leaves the console alone.
 
         Stdout and stderr stay separate pipes: when they are merged, all of
-        stdout comes first, then all of stderr, where the call operator would
-        interleave them as they arrived. Each pipe is copied into memory by
+        stdout comes first, then all of stderr. Each pipe is copied into memory by
         .NET as the process writes, whatever the loop is doing, so a program
         that writes a lot is never held up by PowerShell, and two pipes cannot
         deadlock on a full buffer.
@@ -46,7 +42,7 @@ function Invoke-CommandLineProcess {
         The process starts in PowerShell's current location, which the caller
         sets before the call.
     .PARAMETER Program
-        The full path of the executable, as Find-CommandLineTarget resolved it.
+        The full path of the program, as Find-ProgramPath returns it.
     .PARAMETER Arguments
         One element for each argument.
     .PARAMETER StdIn

@@ -35,11 +35,27 @@ try {
     }
 
     #───────────────────────────────────────────────────────────────────────────
+    # Arrange
+    $spaced = Join-Path $scripts.Folder 'a folder' 'zz echo.cmd'
+    $null = New-Item -ItemType Directory -Path (Split-Path $spaced -Parent)
+    Set-Content -LiteralPath $spaced -Value "@echo off`r`necho %~1"
+
+    # Act
+    $lines = @(Invoke-CommandLine -Activity 'Probing' -Command $spaced -Argument 'two words')
+
+    # Assert
+    Assert-Equal -Expected @('two words') -Actual $lines `
+        -Message 'A batch file whose path holds spaces runs, and an argument with a space stays one argument'
+
+    #───────────────────────────────────────────────────────────────────────────
+    # Arrange
+    $note = Join-Path $scripts.Folder 'zz-note.txt'
+    Set-Content -LiteralPath $note -Value 'x'
+
     # Act / Assert
-    Assert-Throws -ScriptBlock {
-        Invoke-CommandLine -Activity 'Probing' -Command $batch -Argument 'a&b' -TimeoutSeconds 60
-    } -MessageLike '*Argument 1 for the batch file*' `
-        -Message 'and so is one for a batch file run directly'
+    Assert-Throws -ScriptBlock { Invoke-CommandLine -Activity 'Probing' -Command $note } `
+        -MessageLike 'Probing failed: could not run *is not a program on PATH*' `
+        -Message 'A file that is not a program is reported as one that could not start, never opened'
 
     #───────────────────────────────────────────────────────────────────────────
     # Act

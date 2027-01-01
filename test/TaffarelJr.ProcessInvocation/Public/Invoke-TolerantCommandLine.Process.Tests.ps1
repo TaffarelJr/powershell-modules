@@ -45,18 +45,6 @@ try {
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Emit -Argument '3', 'out line', 'err line'
-
-    # Act
-    $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument -TimeoutSeconds 120
-
-    # Assert
-    Assert-Equal -Expected 3 -Actual $result.ExitCode -Message 'A command run directly carries its exit code'
-    Assert-Equal -Expected @('err line', 'out line') -Actual @($result.Output | Sort-Object) `
-        -Message 'and both streams, merged into Output'
-
-    #───────────────────────────────────────────────────────────────────────────
-    # Arrange
     $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', 'out line', 'err line'
 
     # Act
@@ -67,17 +55,6 @@ try {
     Assert-Equal -Expected @('err line') -Actual $result.ErrorOutput -Message 'and ErrorOutput is stderr'
 
     #───────────────────────────────────────────────────────────────────────────
-    # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', 'out line', 'err line'
-
-    # Act
-    $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument -SeparateStderr -TimeoutSeconds 120
-
-    # Assert
-    Assert-Equal -Expected @('out line') -Actual $result.Output -Message 'A command run directly keeps stdout apart too'
-    Assert-Equal -Expected @('err line') -Actual $result.ErrorOutput -Message 'and ErrorOutput is stderr'
-
-    #───────────────────────────────────────────────────────────────────────────
     # Act
     $result = Invoke-TolerantCommandLine -Command 'zz-no-such-tool-contract'
 
@@ -85,7 +62,7 @@ try {
     Assert-Equal -Expected $false -Actual $result.Started -Message 'A command that is not found did not start'
     Assert-Equal -Expected $false -Actual $result.Ok -Message 'and is not Ok'
     Assert-Equal -Expected 127 -Actual $result.ExitCode -Message 'with the shell''s own "command not found" exit code'
-    Assert-Equal -Expected @('''zz-no-such-tool-contract'' is not a command on PATH, and not the path to one.') `
+    Assert-Equal -Expected @('''zz-no-such-tool-contract'' is not a program on PATH, and not the path to one.') `
         -Actual $result.Output -Message 'and the reason as its only output'
     Assert-Equal -Expected $false -Actual $result.TimedOut -Message 'and did not time out'
 
@@ -119,19 +96,19 @@ try {
     $argument = Get-ChildArgument -Script $scripts.Emit -Argument '0', $text, ''
 
     # Act
-    $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument -TimeoutSeconds 120
+    $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument
 
     # Assert
     Assert-Equal -Expected @($text) -Actual $result.Output -Message 'Output is decoded as UTF-8'
 
     #───────────────────────────────────────────────────────────────────────────
     # Arrange
-    $argument = Get-ChildArgument -Script $scripts.Echo -Argument '--%'
+    $environment = @{ 'A=B' = 'x' }
 
     # Act / Assert
-    Assert-Throws -ScriptBlock { Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument } `
-        -MessageLike '*Argument * is ''--%''*' `
-        -Message 'A mistake in the call itself, an argument PowerShell would drop, still throws'
+    Assert-Throws -ScriptBlock { Invoke-TolerantCommandLine -Command 'pwsh' -Environment $environment } `
+        -MessageLike '*-Environment name ''A=B'' is not a valid variable name*' `
+        -Message 'A mistake in the call itself still throws'
 }
 finally {
     Remove-Item -LiteralPath $scripts.Folder -Recurse -Force

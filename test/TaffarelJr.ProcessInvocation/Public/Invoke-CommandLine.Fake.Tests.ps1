@@ -257,41 +257,6 @@ Assert-That -Condition ($run.Output[0] -like '*Environment*') `
     -Message 'An environment name that cannot be a variable''s is refused'
 Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
-#───────────────────────────────────────────────────────────────────────────────
-# Arrange
-$stopParsing = '--%'
-
-# Act
-$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
-    try {
-        Invoke-CommandLine -Command 'zz-tool' -Argument $stopParsing -Activity 'Probing'
-    }
-    catch {
-        $_.Exception.Message
-    }
-}
-
-# Assert
-Assert-That -Condition ($run.Output[0] -like "*Argument 1 is '--%'*") `
-    -Message 'A program given --% through the call operator is refused, as for a real one'
-Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
-
-#───────────────────────────────────────────────────────────────────────────────
-$calls = @(
-    @{ Name = '-TimeoutSeconds'; Extra = @{ TimeoutSeconds = 5 } }
-    @{ Name = '-Environment'; Extra = @{ Environment = @{ ZZ_ONE = '1' } } }
-)
-foreach ($row in $calls) {
-    # Act
-    $extra = $row.Extra
-    $run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
-        Invoke-CommandLine -Command 'zz-tool' -Argument $stopParsing -Activity 'Probing' @extra
-    }
-
-    # Assert
-    Assert-Equal -Expected @('ok') -Actual $run.Output `
-        -Message "--% is allowed for a program run directly, as with $($row.Name)"
-}
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act

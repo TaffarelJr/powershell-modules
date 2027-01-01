@@ -60,7 +60,7 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
     if ($fields.Contains('Started') -and -not $fields['Started']) {
         $reason = @($output | Where-Object { $_ -match '\S' })
         if ($reason.Count -eq 0) {
-            $reason = "'$($Request.Command)' is not a command on PATH, and not the path to one."
+            $reason = "'$($Request.Command)' is not a program on PATH, and not the path to one."
         }
 
         return Get-NotStartedResult -Reason @($reason | Hide-UrlCredential)

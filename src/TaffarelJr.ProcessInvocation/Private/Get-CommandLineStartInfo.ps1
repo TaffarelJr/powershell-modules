@@ -13,13 +13,13 @@ function Get-CommandLineStartInfo {
         written as UTF-8 with no byte order mark.
 
         A Process starts in the directory of this process, which Set-Location
-        does not change, so the directory is always set: to the caller's
-        location, where the call operator would run it.
+        does not change, so the directory is always set: to PowerShell's
+        current location.
 
         The environment is a copy of this process's with the caller's changes
         on top: a $null value removes a variable.
     .PARAMETER Program
-        The full path of the executable.
+        The full path of the program.
     .PARAMETER Arguments
         One element for each argument.
     .PARAMETER Environment
