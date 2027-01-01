@@ -1,4 +1,4 @@
-function Test-HostAfterAt {
+function Test-HostAndSlashFollowAt {
     <#
     .SYNOPSIS
         Says whether a host, an optional port and a slash follow the @ at an
@@ -14,8 +14,9 @@ function Test-HostAfterAt {
         The index of the @.
     .PARAMETER NextBracketEnd
         For each index, the first ] or white space at or after it, or the
-        length of the text, as Get-UrlScan tabulates it. Looking the end of a
-        bracketed address up keeps a long run of @[ from costing a scan each.
+        length of the text, as Get-UrlCredentialLookupTable tabulates it.
+        Looking the end of a bracketed address up keeps a long run of @[ from
+        costing a scan each.
     .OUTPUTS
         [bool]
     #>

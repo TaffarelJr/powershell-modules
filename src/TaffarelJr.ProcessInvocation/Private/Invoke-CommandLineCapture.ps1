@@ -79,7 +79,7 @@ function Invoke-CommandLineCapture {
         [string[]]$Mask
     )
 
-    Assert-CommandLineEnvironment -Environment $Environment
+    Assert-EnvironmentVariableNamesAreValid -Environment $Environment
 
     $verbose = @{
         Command   = $Command
@@ -96,7 +96,7 @@ function Invoke-CommandLineCapture {
     if ($WorkingDirectory) {
         $directory = Resolve-CommandLineWorkingDirectory -Path $WorkingDirectory -Mask $Mask
         if ($directory.Reason) {
-            return Get-NotStartedResult -Reason $directory.Reason
+            return New-NotStartedCommandLineResult -Reason $directory.Reason
         }
 
         $location = $directory.Path
@@ -130,7 +130,7 @@ function Invoke-CommandLineCapture {
         $program = Find-ProgramPath -Command $Command
         if (-not $program) {
             $reason = "'$Command' is not a program on PATH, and not the path to one."
-            return Get-NotStartedResult -Reason (Hide-UrlCredential -Text $reason)
+            return New-NotStartedCommandLineResult -Reason (Hide-UrlCredential -Text $reason)
         }
 
         Assert-BatchFileArgumentHasNoCmdMetacharacter -Program $program -Arguments $Arguments

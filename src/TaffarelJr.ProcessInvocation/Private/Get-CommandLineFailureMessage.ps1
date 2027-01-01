@@ -63,7 +63,7 @@ function Get-CommandLineFailureMessage {
         return "$shownActivity failed: could not run $shownCommand ($shownWhy)"
     }
 
-    $call = Format-CommandLine -Command $Command -Arguments $Arguments -Mask $Mask
+    $call = Format-CommandLineWithSecretsHidden -Command $Command -Arguments $Arguments -Mask $Mask
     $reason = "exit $($Result.ExitCode)"
     if ($Result.TimedOut) {
         $reason = "timed out after $TimeoutSeconds seconds"

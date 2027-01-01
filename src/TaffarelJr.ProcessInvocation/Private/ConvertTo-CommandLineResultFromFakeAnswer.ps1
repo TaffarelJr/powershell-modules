@@ -66,7 +66,7 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
             $reason = "'$($Request.Command)' is not a program on PATH, and not the path to one."
         }
 
-        return Get-NotStartedResult -Reason @($reason | Hide-UrlCredential)
+        return New-NotStartedCommandLineResult -Reason @($reason | Hide-UrlCredential)
     }
 
     $timedOut = $fields.Contains('TimedOut') -and [bool]$fields['TimedOut']

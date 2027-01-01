@@ -1,6 +1,6 @@
 using namespace System.Collections.Generic
 
-function Get-CredentialSpan {
+function Find-UrlCredentialSpan {
     <#
     .SYNOPSIS
         Finds the credentials a URL carries in text, as the start of each and
@@ -17,8 +17,8 @@ function Get-CredentialSpan {
         that is, USER:PASSWORD@, a user name or token alone after "://", and,
         in text with no scheme, a token alone at the start of a word whose @ a
         host and a slash follow. Each ends at the last @ it can reach, so a
-        password may hold an @. Get-UrlScan answers each rule in constant
-        time.
+        password may hold an @. The tables of Get-UrlCredentialLookupTable
+        answer each rule in constant time.
     .PARAMETER Text
         The text to search.
     .OUTPUTS
@@ -38,15 +38,15 @@ function Get-CredentialSpan {
         return
     }
 
-    $scan = Get-UrlScan -Text $Text
-    $chars = $scan.Chars
-    $count = $scan.Count
-    $isScheme = $scan.IsScheme
-    $nextScheme = $scan.NextScheme
-    $nextSeparator = $scan.NextSeparator
-    $nextTokenEnd = $scan.NextTokenEnd
-    $previousAt = $scan.PreviousAt
-    $previousHostAt = $scan.PreviousHostAt
+    $table = Get-UrlCredentialLookupTable -Text $Text
+    $chars = $table.Chars
+    $count = $table.Count
+    $isScheme = $table.IsScheme
+    $nextScheme = $table.NextScheme
+    $nextSeparator = $table.NextSeparator
+    $nextTokenEnd = $table.NextTokenEnd
+    $previousAt = $table.PreviousAt
+    $previousHostAt = $table.PreviousHostAt
 
     $spans = [List[object]]::new()
     $start = 0

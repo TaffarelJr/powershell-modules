@@ -10,7 +10,7 @@ Import-Module $modulePath
 $module = Get-Module -Name TaffarelJr.ProcessInvocation
 $notStarted = {
     param($Reason)
-    Get-NotStartedResult -Reason $Reason
+    New-NotStartedCommandLineResult -Reason $Reason
 }
 
 #───────────────────────────────────────────────────────────────────────────────

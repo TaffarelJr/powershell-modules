@@ -103,7 +103,7 @@ function Invoke-CommandLineProcess {
     }
     catch {
         $reason = Hide-UrlCredential -Text ($_.Exception.InnerException ?? $_.Exception).Message
-        return Get-NotStartedResult -Reason $reason
+        return New-NotStartedCommandLineResult -Reason $reason
     }
 
     $outputBytes = [MemoryStream]::new()
