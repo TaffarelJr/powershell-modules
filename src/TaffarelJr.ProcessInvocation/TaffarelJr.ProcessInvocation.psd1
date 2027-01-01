@@ -11,7 +11,7 @@
     CompatiblePSEditions = @('Core')
 
     FunctionsToExport = @(
-        'Hide-MaskedValue'
+        'Hide-SecretValue'
         'Hide-UrlCredential'
         'Invoke-CommandLine'
         'Invoke-TolerantCommandLine'

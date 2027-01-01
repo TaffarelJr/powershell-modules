@@ -1,4 +1,4 @@
-function Hide-MaskedValue {
+function Hide-SecretValue {
     <#
     .SYNOPSIS
         Returns text with every occurrence of each given value replaced by ***.
@@ -40,11 +40,11 @@ function Hide-MaskedValue {
         by ***.
     .EXAMPLE
         $line = 'git config password SENTINEL_SECRET_123'
-        Hide-MaskedValue -Text $line -Mask 'SENTINEL_SECRET_123'
+        Hide-SecretValue -Text $line -Mask 'SENTINEL_SECRET_123'
 
         Returns 'git config password ***'.
     .EXAMPLE
-        Get-Content -LiteralPath ./build.log | Hide-MaskedValue -Mask $secret
+        Get-Content -LiteralPath ./build.log | Hide-SecretValue -Mask $secret
 
         Hides the value in each line of a log.
     .LINK

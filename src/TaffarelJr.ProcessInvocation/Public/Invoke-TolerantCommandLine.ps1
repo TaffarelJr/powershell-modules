@@ -86,10 +86,10 @@ function Invoke-TolerantCommandLine {
         the code GNU timeout uses, with whatever the command had printed by
         then.
     .PARAMETER Mask
-        Values to hide in the verbose line, as Hide-MaskedValue hides them, and
+        Values to hide in the verbose line, as Hide-SecretValue hides them, and
         in the message of a throw that names the working directory. Output and
         ErrorOutput come back with the values still in them, so pass them
-        through Hide-MaskedValue before showing them. A value of fewer than
+        through Hide-SecretValue before showing them. A value of fewer than
         four characters is ignored, and so is $null or an empty entry. Plain
         text only: a SecureString is refused, since it would hide just its type
         name. Give a secret by variable: PowerShell's own error view quotes the
@@ -121,7 +121,7 @@ function Invoke-TolerantCommandLine {
     .LINK
         https://github.com/TaffarelJr/powershell-modules/blob/main/src/TaffarelJr.ProcessInvocation/README.md
     .LINK
-        Hide-MaskedValue
+        Hide-SecretValue
     .LINK
         Hide-UrlCredential
     #>

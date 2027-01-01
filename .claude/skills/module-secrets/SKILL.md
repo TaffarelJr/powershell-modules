@@ -34,7 +34,7 @@ Keeping secrets out of a session, a probe or a push is the owner's
     does not hide a token in a query string, and bare `token@host` only in some
     positions.
   - `-Mask` on the `Invoke-*` helper that runs the tool hides any other value
-    that may be secret (`Hide-MaskedValue` underneath; a value under four
+    that may be secret (`Hide-SecretValue` underneath; a value under four
     characters is not masked).
   - `Hide-GitHubCredential` is private to `GitHub.Core`; other modules use the
     two above.

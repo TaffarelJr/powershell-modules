@@ -27,7 +27,7 @@ function Get-CommandLineFailureMessage {
     .PARAMETER TimeoutSeconds
         The limit the call was given, for the message of a call that timed out.
     .PARAMETER Mask
-        Values to hide, as Hide-MaskedValue takes them.
+        Values to hide, as Hide-SecretValue takes them.
     .OUTPUTS
         The message, as a string.
     #>
@@ -72,7 +72,7 @@ function Get-CommandLineFailureMessage {
     $message = "$shownActivity failed: $call ($reason)"
 
     $lines = @(@($Result.Output) + @($Result.ErrorOutput))
-    $printed = @($lines | Hide-MaskedValue -Mask $linePieces | Hide-UrlCredential)
+    $printed = @($lines | Hide-SecretValue -Mask $linePieces | Hide-UrlCredential)
     $detail = ($printed -join "`n").Trim()
     if ($detail) {
         $message += "`n$detail"

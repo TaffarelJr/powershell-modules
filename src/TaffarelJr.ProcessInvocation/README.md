@@ -88,7 +88,7 @@ if ($read.TimedOut) {
 
 To show a message that may hold a secret, hide it first.
 `Hide-UrlCredential` replaces the user information of a URL, the part before
-its `@`, and `Hide-MaskedValue` replaces each value you name.
+its `@`, and `Hide-SecretValue` replaces each value you name.
 Pipe in the lines of a log to hide each on its own:
 
 ```powershell
@@ -98,7 +98,7 @@ Hide-UrlCredential -Text "Cloning $url"
 # Cloning https://***@github.com/o/r
 
 $password = 'SENTINEL_PASSWORD'
-Hide-MaskedValue -Text "Signing in with $password" -Mask $password
+Hide-SecretValue -Text "Signing in with $password" -Mask $password
 
 # Signing in with ***
 
@@ -120,7 +120,7 @@ A message that can hold either goes through both.
   from `Invoke-TolerantCommandLine` always
   and from `Invoke-CommandLine` on success.
   Run it through `Hide-UrlCredential`, a line at a time,
-  and `Hide-MaskedValue`, before showing it.
+  and `Hide-SecretValue`, before showing it.
 - A command that cannot be started,
   or a `-WorkingDirectory` that does not exist,
   is a failure of `Invoke-CommandLine` too:
@@ -223,7 +223,7 @@ A message that can hold either goes through both.
 - `Hide-UrlCredential` errs toward hiding too much:
   an `@` later in the text hides everything up to it too.
   It does not hide a token in a query string, as in `?access_token=...`.
-  `Hide-MaskedValue` takes plain text and ignores a value
+  `Hide-SecretValue` takes plain text and ignores a value
   of fewer than four characters.
   Neither changes what a secret was given to.
   The help of each lists the rest.

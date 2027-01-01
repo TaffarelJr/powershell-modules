@@ -12,7 +12,7 @@ function Resolve-CommandLineWorkingDirectory {
     .PARAMETER Path
         The folder, as the caller gave it.
     .PARAMETER Mask
-        Values to hide in the message of the refusal, as Hide-MaskedValue takes
+        Values to hide in the message of the refusal, as Hide-SecretValue takes
         them. The credential a URL carries is hidden there too.
     .OUTPUTS
         An object with Found, and Path, the full path on disk, when it was

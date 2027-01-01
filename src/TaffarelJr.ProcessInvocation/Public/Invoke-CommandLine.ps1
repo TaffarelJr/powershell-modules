@@ -18,7 +18,7 @@ function Invoke-CommandLine {
         activity, in each word of the command line, and in each line the
         command printed, each on its own, so an @ in one cannot hide another.
         A secret that is not part of a URL, and has to travel as an argument,
-        is named in -Mask and hidden the same way, as Hide-MaskedValue hides
+        is named in -Mask and hidden the same way, as Hide-SecretValue hides
         it.
 
         It runs external programs only: a PowerShell function, alias, cmdlet,
@@ -95,7 +95,7 @@ function Invoke-CommandLine {
         Values to hide wherever this command shows them: in the failure message
         - the activity, each word of the command line, the reason, and each
         line the command printed - and in the verbose line. Each is replaced by
-        *** as Hide-MaskedValue does, so a value of fewer than four characters
+        *** as Hide-SecretValue does, so a value of fewer than four characters
         is ignored, and $null or an empty entry is too. In the lines the
         command printed, a value that holds a line break is hidden a line of it
         at a time. What the command returns on success is not changed. Plain
@@ -129,7 +129,7 @@ function Invoke-CommandLine {
     .LINK
         Invoke-TolerantCommandLine
     .LINK
-        Hide-MaskedValue
+        Hide-SecretValue
     .LINK
         Hide-UrlCredential
     #>

@@ -17,7 +17,7 @@ function Format-CommandLine {
     .PARAMETER Arguments
         The arguments it was or will be given.
     .PARAMETER Mask
-        Values to hide in every word, as Hide-MaskedValue takes them.
+        Values to hide in every word, as Hide-SecretValue takes them.
     .OUTPUTS
         The command line, as a string.
     #>
