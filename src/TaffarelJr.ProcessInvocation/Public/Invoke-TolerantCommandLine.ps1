@@ -97,10 +97,11 @@ function Invoke-TolerantCommandLine {
     .INPUTS
         None.
     .OUTPUTS
-        System.Collections.Hashtable. Ok (bool), Started (bool, false only when
-        the command could not be run at all), ExitCode (int), Output (string[],
-        its stdout), ErrorOutput (string[], its stderr, or the reason it could
-        not be run), and TimedOut (bool). The arrays are never $null.
+        TaffarelJr.ProcessInvocation.CommandLineResult. One object with Ok
+        (bool, true only for a command that exited 0), Started (bool, false only
+        when the command could not be run at all), ExitCode (int), Output
+        (string[], its stdout), ErrorOutput (string[], its stderr, or the reason
+        it could not be run), and TimedOut (bool). The arrays are never $null.
     .EXAMPLE
         $read = Invoke-TolerantCommandLine 'git' @('rev-parse', '--show-toplevel')
         if (-not $read.Started) {
@@ -125,7 +126,7 @@ function Invoke-TolerantCommandLine {
         Hide-UrlCredential
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [string]$Command,
@@ -173,12 +174,5 @@ function Invoke-TolerantCommandLine {
     $result = Invoke-CommandLineCapture @capture
     $global:LASTEXITCODE = 0
 
-    return @{
-        Ok          = ($result.Started -and -not $result.TimedOut -and $result.ExitCode -eq 0)
-        Started     = $result.Started
-        ExitCode    = $result.ExitCode
-        Output      = $result.Output
-        ErrorOutput = $result.ErrorOutput
-        TimedOut    = $result.TimedOut
-    }
+    return $result
 }

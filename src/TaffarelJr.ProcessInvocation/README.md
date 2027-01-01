@@ -47,8 +47,9 @@ fatal: not a git repository (or any of the parent directories): .git
 Use it where a non-zero exit is an error.
 Where the failure is itself an answer, use `Invoke-TolerantCommandLine`,
 which never throws for what the command does.
-It returns a hashtable with `Ok`, `Started`, `ExitCode`, `Output`,
-`ErrorOutput`, and `TimedOut`.
+It returns one object,
+a `TaffarelJr.ProcessInvocation.CommandLineResult`,
+with `Ok`, `Started`, `ExitCode`, `Output`, `ErrorOutput`, and `TimedOut`.
 `Output` is what the command wrote to stdout
 and `ErrorOutput` what it wrote to stderr, always apart,
 so a warning cannot end up in what you parse.

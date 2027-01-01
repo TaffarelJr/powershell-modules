@@ -9,7 +9,6 @@ $modulePath = Join-Path $sourceRoot 'TaffarelJr.ProcessInvocation.psd1'
 Import-Module $modulePath
 . (Join-Path $PSScriptRoot '..' 'ProcessInvocationTestHelper.ps1')
 $scripts = New-ChildScriptFolder
-$keys = 'ErrorOutput', 'ExitCode', 'Ok', 'Output', 'Started', 'TimedOut'
 
 try {
     #───────────────────────────────────────────────────────────────────────────
@@ -20,8 +19,11 @@ try {
     $result = Invoke-TolerantCommandLine -Command 'pwsh' -Argument $argument
 
     # Assert
-    Assert-Equal -Expected $keys -Actual @($result.PSBase.Keys | Sort-Object) `
-        -Message 'The result has exactly Ok, Started, ExitCode, Output, ErrorOutput and TimedOut'
+    Assert-Equal -Expected 'TaffarelJr.ProcessInvocation.CommandLineResult' -Actual $result.PSObject.TypeNames[0] `
+        -Message 'The result is an object with a type name of its own'
+    Assert-Equal -Expected $result.PSObject.TypeNames[0] `
+        -Actual (Get-Command -Name Invoke-TolerantCommandLine).OutputType.Name `
+        -Message 'and that is the type the command says it returns'
     Assert-Equal -Expected $true -Actual $result.Ok -Message 'A command that exits 0 is Ok'
     Assert-Equal -Expected $true -Actual $result.Started -Message 'and started'
     Assert-Equal -Expected 0 -Actual $result.ExitCode -Message 'with exit code 0'

@@ -183,7 +183,7 @@ function Invoke-CommandLine {
     }
 
     $result = Invoke-CommandLineCapture @capture
-    if (-not $result.Started -or $result.TimedOut -or $result.ExitCode -ne 0) {
+    if (-not $result.Ok) {
         $failure = @{
             Activity  = $Activity
             Command   = $Command

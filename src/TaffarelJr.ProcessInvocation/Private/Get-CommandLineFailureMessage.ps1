@@ -45,7 +45,8 @@ function Get-CommandLineFailureMessage {
         [string[]]$Arguments = @(),
 
         [Parameter(Mandatory)]
-        [hashtable]$Result,
+        [PSTypeName('TaffarelJr.ProcessInvocation.CommandLineResult')]
+        [object]$Result,
 
         [int]$TimeoutSeconds,
 

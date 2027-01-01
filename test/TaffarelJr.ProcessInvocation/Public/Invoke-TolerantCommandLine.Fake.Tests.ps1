@@ -20,6 +20,9 @@ $run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
 $result = $run.Output[0]
 
 # Assert
+Assert-Equal -Expected 'TaffarelJr.ProcessInvocation.CommandLineResult' -Actual $result.PSObject.TypeNames[0] `
+    -Message 'An answer is returned as the object a real call returns'
+Assert-Equal -Expected $false -Actual $result.Ok -Message 'and a failure is not Ok'
 Assert-Equal -Expected $true -Actual $result.Started -Message 'An answered command that is not installed starts'
 Assert-Equal -Expected 2 -Actual $result.ExitCode -Message 'with the exit code the answer gave'
 Assert-Equal -Expected @('o') -Actual $result.Output -Message 'and its stdout in Output'

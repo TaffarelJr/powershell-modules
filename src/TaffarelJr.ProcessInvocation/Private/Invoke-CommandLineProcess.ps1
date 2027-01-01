@@ -59,17 +59,18 @@ function Invoke-CommandLineProcess {
         How long a killed process is given to close its output pipes before the
         call gives up on the output still held open.
     .OUTPUTS
-        A hashtable: Started, ExitCode, Output, ErrorOutput, and TimedOut. A
-        process that could not be started has Started $false, ExitCode 127, and
-        the reason as ErrorOutput; a timed-out one has TimedOut $true and ExitCode
-        124, the code GNU timeout uses.
+        TaffarelJr.ProcessInvocation.CommandLineResult, as
+        New-CommandLineResult makes it. A process that could not be started has
+        Started $false, ExitCode 127, and the reason as ErrorOutput; a
+        timed-out one has TimedOut $true and ExitCode 124, the code GNU timeout
+        uses.
     #>
     [SuppressMessageAttribute(
         'PSAvoidUsingEmptyCatchBlock',
         '',
         Justification = 'A process may exit without reading its input; that is not a failure.')]
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [string]$Program,
@@ -175,14 +176,13 @@ function Invoke-CommandLineProcess {
     }
 
     $decoder = [UTF8Encoding]::new($false)
-    $outputLines = @(Split-CommandLineOutputLine -Text $decoder.GetString($outputBytes.ToArray()))
-    $errorLines = @(Split-CommandLineOutputLine -Text $decoder.GetString($errorBytes.ToArray()))
-
-    return @{
+    $result = @{
         Started     = $true
         ExitCode    = $exitCode
-        Output      = [string[]]$outputLines
-        ErrorOutput = [string[]]$errorLines
+        Output      = @(Split-CommandLineOutputLine -Text $decoder.GetString($outputBytes.ToArray()))
+        ErrorOutput = @(Split-CommandLineOutputLine -Text $decoder.GetString($errorBytes.ToArray()))
         TimedOut    = $timedOut
     }
+
+    return New-CommandLineResult @result
 }

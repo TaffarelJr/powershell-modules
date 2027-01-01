@@ -11,11 +11,11 @@ function Get-NotStartedResult {
         and blank lines are dropped; when none is left the reason is "no
         reason was given".
     .OUTPUTS
-        The result as a hashtable with the same keys as
-        Invoke-CommandLineProcess returns, and Started false.
+        TaffarelJr.ProcessInvocation.CommandLineResult, as
+        New-CommandLineResult makes it.
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
@@ -28,11 +28,5 @@ function Get-NotStartedResult {
         $lines = @('no reason was given')
     }
 
-    return @{
-        Started     = $false
-        ExitCode    = 127
-        Output      = [string[]]@()
-        ErrorOutput = [string[]]$lines
-        TimedOut    = $false
-    }
+    return New-CommandLineResult -Started $false -ExitCode 127 -ErrorOutput $lines
 }

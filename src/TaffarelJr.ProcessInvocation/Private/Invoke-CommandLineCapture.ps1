@@ -54,11 +54,11 @@ function Invoke-CommandLineCapture {
         Values to hide in the verbose line and in a refusal that names the
         working directory.
     .OUTPUTS
-        A hashtable with Started, ExitCode, Output (string[]), ErrorOutput
-        (string[]) and TimedOut.
+        TaffarelJr.ProcessInvocation.CommandLineResult, as
+        New-CommandLineResult makes it.
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [string]$Command,

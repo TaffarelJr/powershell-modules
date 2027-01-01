@@ -5,7 +5,7 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
     .SYNOPSIS
         Turns the answer a fake gave into the result of a command line.
     .DESCRIPTION
-        Not exported. The result has the keys a real call returns, and the
+        Not exported. The result is the one a real call returns, and the
         text is split into lines as a real process's text is: a line ends at
         CRLF, CR or LF, a trailing line break adds no empty line, and an
         array's elements are lines.
@@ -26,11 +26,11 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
         What the fake returned: Output, ErrorOutput, ExitCode, Started and
         TimedOut.
     .OUTPUTS
-        A hashtable with Started, ExitCode, Output (string[]), ErrorOutput
-        (string[]) and TimedOut.
+        TaffarelJr.ProcessInvocation.CommandLineResult, as
+        New-CommandLineResult makes it.
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [PSCustomObject]$Request,
@@ -83,11 +83,13 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
     }
 
 
-    return @{
+    $result = @{
         Started     = $true
         ExitCode    = $exitCode
-        Output      = [string[]]$output
-        ErrorOutput = [string[]]$errors
+        Output      = $output
+        ErrorOutput = $errors
         TimedOut    = $timedOut
     }
+
+    return New-CommandLineResult @result
 }

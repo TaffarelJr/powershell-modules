@@ -11,18 +11,12 @@ $module = Get-Module -Name TaffarelJr.ProcessInvocation
 $secret = 'SENTINEL_SECRET_123'
 $notStartedMessage = {
     param($Reason, $Mask)
-    $result = @{ Started = $false; ExitCode = 127; Output = [string[]]@(); ErrorOutput = [string[]]$Reason }
+    $result = New-CommandLineResult -Started $false -ExitCode 127 -ErrorOutput $Reason
     Get-CommandLineFailureMessage -Activity 'Probing' -Command 'zz-tool' -Result $result -Mask $Mask
 }
 $failedMessage = {
     param($Output, $ErrorOutput)
-    $result = @{
-        Started     = $true
-        ExitCode    = 3
-        Output      = [string[]]$Output
-        ErrorOutput = [string[]]$ErrorOutput
-        TimedOut    = $false
-    }
+    $result = New-CommandLineResult -Started $true -ExitCode 3 -Output $Output -ErrorOutput $ErrorOutput
     Get-CommandLineFailureMessage -Activity 'Probing' -Command 'zz-tool' -Result $result
 }
 
