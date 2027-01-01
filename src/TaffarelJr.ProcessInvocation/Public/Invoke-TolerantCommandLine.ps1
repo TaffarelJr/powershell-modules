@@ -18,13 +18,14 @@ function Invoke-TolerantCommandLine {
         Hide-UrlCredential, a line at a time, before showing it.
 
         Nothing the command does makes this throw. A command that cannot be
-        started at all - not found, not executable, or no such working
-        directory - reports Started and Ok as false with ExitCode 127, the
-        shell's own "command not found", and the reason in ErrorOutput, with
-        any credential a URL in it carries hidden. What still throws is a
-        mistake in the call itself, such as a -WorkingDirectory on another
-        provider. Such a throw is a terminating error for this call, and under
-        -ErrorAction SilentlyContinue or Ignore it still ends the call.
+        started at all - not found, not executable, or given a working
+        directory that is missing or not a folder - reports Started and Ok as
+        false with ExitCode 127, the shell's own "command not found", and the
+        reason in ErrorOutput, with any credential a URL in it carries hidden.
+        What still throws is a mistake in the call itself, such as a
+        -WorkingDirectory on another provider. Such a throw is a terminating
+        error for this call, and under -ErrorAction SilentlyContinue or Ignore
+        it still ends the call.
 
         It runs external programs only: a PowerShell function, alias, cmdlet,
         or script of the same name is never run.
@@ -68,13 +69,13 @@ function Invoke-TolerantCommandLine {
         with no byte order mark, followed by a line break. A command that exits
         without reading it is not a failure.
     .PARAMETER WorkingDirectory
-        The directory to run in, a folder on disk. A missing one is reported as
-        a command that could not start; one on another provider, such as
-        HKCU:\Software or Env:\, is refused with a throw naming it. A relative
-        one is relative to PowerShell's current location, which is also where
-        the command runs when this is left out. A blank one, $null included, is
-        refused, so a variable that was never set cannot run the command in the
-        wrong folder.
+        The directory to run in, a folder on disk. A missing one, or a path that
+        is not a folder, is reported as a command that could not start; one on
+        another provider, such as HKCU:\Software or Env:\, is refused with a
+        throw naming it. A relative one is relative to PowerShell's current
+        location, which is also where the command runs when this is left out. A
+        blank one, $null included, is refused, so a variable that was never set
+        cannot run the command in the wrong folder.
     .PARAMETER Environment
         Variables set for the command alone, over a copy of this process's; a
         $null value removes one. A name that is empty, blank, or contains '='

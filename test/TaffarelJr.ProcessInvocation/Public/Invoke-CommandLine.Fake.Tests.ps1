@@ -255,6 +255,22 @@ Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is n
 # Act
 $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
     try {
+        Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -WorkingDirectory $PSCommandPath
+    }
+    catch {
+        $_.Exception.Message
+    }
+}
+
+# Assert
+Assert-Equal -Expected "Probing failed: could not run zz-tool (Working directory is not a folder: $PSCommandPath)" `
+    -Actual $run.Output[0] -Message 'A working directory that is a file is reported as one, not as missing'
+Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+    try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -Environment @{ 'A=B' = 'x' }
     }
     catch {

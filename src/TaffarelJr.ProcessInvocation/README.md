@@ -122,7 +122,7 @@ A message that can hold either goes through both.
   Run it through `Hide-UrlCredential`, a line at a time,
   and `Hide-SecretValue`, before showing it.
 - A command that cannot be started,
-  or a `-WorkingDirectory` that does not exist,
+  or a `-WorkingDirectory` that does not exist or is not a folder,
   is a failure of `Invoke-CommandLine` too:
   `ACTIVITY failed: could not run COMMAND (REASON)`.
   `Invoke-TolerantCommandLine` reports it as `Started` false
@@ -213,11 +213,11 @@ A message that can hold either goes through both.
   shown with the credential a URL in it carries hidden.
   The checks that come before a command is looked for still run:
   an `-Environment` name that cannot be a variable's,
-  a `-WorkingDirectory` that does not exist, and the verbose line.
+  a `-WorkingDirectory` that is missing or not a folder, and the verbose line.
   So does the check on a batch file's arguments, judged by the name alone,
   since nothing is looked for:
   a name ending in `.cmd` or `.bat` is a batch file on Windows.
-  A call that breaks one is refused before the fake is asked.
+  A call that fails one never reaches the fake.
   A request's `Environment` holds the values the call gave,
   so a test that answers a call uses fake values.
 - `Hide-UrlCredential` errs toward hiding too much:
@@ -238,7 +238,7 @@ the function stops where it failed,
 also under `-ErrorAction SilentlyContinue` and `Ignore`.
 `Invoke-CommandLine` throws when the command exits with a non-zero code,
 times out, cannot be started,
-or runs in a working directory that does not exist,
+or is given a working directory that is missing or not a folder,
 and returns no output for a call that failed.
 The other failures of the module's own are a `SecureString` given as `-Mask`,
 a `-WorkingDirectory` on a provider other than the file system,

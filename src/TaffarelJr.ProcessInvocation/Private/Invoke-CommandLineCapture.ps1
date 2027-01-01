@@ -23,10 +23,11 @@ function Invoke-CommandLineCapture {
         An argument that cmd.exe would act on is refused for a batch file.
 
         A program that cannot be started at all, whether not found, not
-        executable, or in no such working directory, is reported rather than
-        thrown, so each caller decides what that means: Started is $false,
-        ExitCode is 127 (the shell's own "command not found"), and ErrorOutput
-        is the reason, with any credential a URL in it carries hidden.
+        executable, or given a working directory that is missing or not a
+        folder, is reported rather than thrown, so each caller decides what
+        that means: Started is $false, ExitCode is 127 (the shell's own
+        "command not found"), and ErrorOutput is the reason, with any
+        credential a URL in it carries hidden.
 
         It is the one place every call passes through, so it is where the
         command line is written to the verbose stream, before anything runs.
@@ -94,9 +95,8 @@ function Invoke-CommandLineCapture {
     $location = $null
     if ($WorkingDirectory) {
         $directory = Resolve-CommandLineWorkingDirectory -Path $WorkingDirectory -Mask $Mask
-        if (-not $directory.Found) {
-            $shown = Hide-UrlCredential -Text $WorkingDirectory
-            return Get-NotStartedResult -Reason "Working directory not found: $shown"
+        if ($directory.Reason) {
+            return Get-NotStartedResult -Reason $directory.Reason
         }
 
         $location = $directory.Path
