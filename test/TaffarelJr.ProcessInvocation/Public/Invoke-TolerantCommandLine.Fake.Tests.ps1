@@ -127,5 +127,27 @@ Assert-Throws -ScriptBlock {
     }
 } -MessageLike '*must answer with a dictionary*' -Message 'An answer that is not a dictionary is refused, not reported'
 
+#───────────────────────────────────────────────────────────────────────────────
+$rows = @(
+    @{ Case = 'empty'; Path = '' }
+    @{ Case = 'made of spaces'; Path = '  ' }
+    @{ Case = '$null'; Path = $null }
+)
+foreach ($row in $rows) {
+    # Act
+    $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+        try {
+            Invoke-TolerantCommandLine -Command 'zz-tool' -WorkingDirectory $row.Path
+        }
+        catch {
+            $_.Exception.Message
+        }
+    }
+
+    # Assert
+    Assert-That -Condition ("$($run.Output)" -like '*-WorkingDirectory is blank: give a folder, or leave it out.*') `
+        -Message "A working directory that is $($row.Case) is refused"
+    Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and nothing runs'
+}
 
 exit (Complete-TestRun)

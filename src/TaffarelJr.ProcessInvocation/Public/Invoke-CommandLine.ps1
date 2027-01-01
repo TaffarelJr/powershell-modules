@@ -81,7 +81,9 @@ function Invoke-CommandLine {
         command that could not start; one on another provider, such as
         HKCU:\Software or Env:\, is refused with a throw naming it. A relative
         one is relative to PowerShell's current location, which is also where
-        the command runs when this is left out.
+        the command runs when this is left out. A blank one, $null included, is
+        refused, so a variable that was never set cannot run the command in the
+        wrong folder.
     .PARAMETER Environment
         Variables set for the command alone, over a copy of this process's; a
         $null value removes one. A name that is empty, blank, or contains '='
@@ -151,6 +153,7 @@ function Invoke-CommandLine {
 
         [string]$StdIn,
 
+        [ValidatePattern('\S', ErrorMessage = '-WorkingDirectory is blank: give a folder, or leave it out.')]
         [string]$WorkingDirectory,
 
         [IDictionary]$Environment,

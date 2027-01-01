@@ -254,6 +254,7 @@ The rest are PowerShell's own binding errors:
 `-Text` given an array,
 no text given at all,
 an empty `-Command`,
+a blank `-WorkingDirectory`, `$null` included,
 or a `-TimeoutSeconds` outside 1 to 86400.
 A piped object that is not a string becomes the string PowerShell shows for it,
 as `System.Collections.Hashtable` for `@{A=1}`, and is then hidden as text.
