@@ -164,18 +164,18 @@ function Invoke-TolerantCommandLine {
         $Argument = @()
     }
 
-    $capture = @{
+    $call = @{
         Command   = $Command
         Arguments = $Argument
         Mask      = $masks
     }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
-            $capture[$name] = $PSBoundParameters[$name]
+            $call[$name] = $PSBoundParameters[$name]
         }
     }
 
-    $result = Invoke-CommandLineCapture @capture
+    $result = Invoke-CommandLineAfterCheck @call
     $global:LASTEXITCODE = 0
 
     return $result

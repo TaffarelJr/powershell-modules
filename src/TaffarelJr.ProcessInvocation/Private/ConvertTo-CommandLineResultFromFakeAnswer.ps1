@@ -61,12 +61,12 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
                 'Give the reason as ErrorOutput.'
         }
 
-        $reason = @($errors | Where-Object { $_ -match '\S' })
+        $reason = @($errors | Where-Object { $_ -match '\S' } | Hide-UrlCredential)
         if ($reason.Count -eq 0) {
-            $reason = "'$($Request.Command)' is not a program on PATH, and not the path to one."
+            $reason = Get-ProgramNotFoundReason -Command $Request.Command
         }
 
-        return New-NotStartedCommandLineResult -Reason @($reason | Hide-UrlCredential)
+        return New-NotStartedCommandLineResult -Reason $reason
     }
 
     $timedOut = $fields.Contains('TimedOut') -and [bool]$fields['TimedOut']
@@ -81,7 +81,6 @@ function ConvertTo-CommandLineResultFromFakeAnswer {
     elseif ($fields.Contains('ExitCode')) {
         $exitCode = [int]$fields['ExitCode']
     }
-
 
     $result = @{
         Started     = $true

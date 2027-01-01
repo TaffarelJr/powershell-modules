@@ -1,4 +1,3 @@
-using namespace System.Collections
 using namespace System.Diagnostics
 using namespace System.Diagnostics.CodeAnalysis
 using namespace System.IO
@@ -17,7 +16,7 @@ function Invoke-CommandLineProcess {
 
         Output is read as UTF-8. A child that encodes to the console's code page
         writes UTF-8 only while the console is pinned to it, which is
-        Invoke-CommandLineCapture's job: this function leaves the console alone.
+        Invoke-RealCommandLine's job: this function leaves the console alone.
 
         Each of stdout and stderr is a pipe of its own, copied into memory in
         the background as the process writes, whatever the loop is doing, so a
@@ -42,19 +41,13 @@ function Invoke-CommandLineProcess {
         sets before the call.
     .PARAMETER Program
         The full path of the program, as Find-ProgramPath returns it.
-    .PARAMETER Arguments
-        One element for each argument.
-    .PARAMETER StdIn
-        Written to the process, followed by a line break, and closed. A process
-        that exits without reading it all is not a failure. Omit it and the
-        process gets an input that is already at its end, so a tool that asks a
-        question reads no answer instead of waiting on the console.
-    .PARAMETER Environment
-        Variables set for the process alone, over a copy of this process's. A
-        $null value removes one.
-    .PARAMETER TimeoutSeconds
-        How long the whole call may take before the process is killed. Zero
-        waits for ever.
+    .PARAMETER Request
+        The call, as New-CommandLineRequest makes it. StdIn is written to the
+        process, followed by a line break, and closed, and a process that exits
+        without reading it all is not a failure. When StdIn is $null the process
+        gets an input that is already at its end, so a tool that asks a question
+        reads no answer instead of waiting on the console. Without a
+        TimeoutSeconds the process may take for ever.
     .PARAMETER KillGraceMilliseconds
         How long a killed process is given to close its output pipes before the
         call gives up on the output still held open.
@@ -75,26 +68,17 @@ function Invoke-CommandLineProcess {
         [Parameter(Mandatory)]
         [string]$Program,
 
-        [AllowEmptyCollection()]
-        [AllowEmptyString()]
-        [string[]]$Arguments = @(),
-
-        [string]$StdIn,
-
-        [IDictionary]$Environment,
-
-        [int]$TimeoutSeconds,
+        [Parameter(Mandatory)]
+        [PSCustomObject]$Request,
 
         [ValidateRange('NonNegative')]
         [int]$KillGraceMilliseconds = 2000
     )
 
     $startInfo = @{
-        Program   = $Program
-        Arguments = $Arguments
-    }
-    if ($Environment) {
-        $startInfo.Environment = $Environment
+        Program     = $Program
+        Arguments   = $Request.Arguments
+        Environment = $Request.Environment
     }
 
     $info = Get-CommandLineStartInfo @startInfo
@@ -110,7 +94,7 @@ function Invoke-CommandLineProcess {
     $errorBytes = [MemoryStream]::new()
     try {
         $clock = [Stopwatch]::StartNew()
-        $deadline = if ($TimeoutSeconds -gt 0) { $TimeoutSeconds * 1000L } else { [long]::MaxValue }
+        $deadline = if ($Request.TimeoutSeconds) { $Request.TimeoutSeconds * 1000L } else { [long]::MaxValue }
         $timedOut = $false
         $exited = $process.WaitForExitAsync()
         $copies = @(
@@ -119,8 +103,8 @@ function Invoke-CommandLineProcess {
         )
 
         $writing = $null
-        if ($PSBoundParameters.ContainsKey('StdIn')) {
-            $writing = $process.StandardInput.WriteAsync($StdIn + [Environment]::NewLine)
+        if ($null -ne $Request.StdIn) {
+            $writing = $process.StandardInput.WriteAsync($Request.StdIn + [Environment]::NewLine)
         }
         else {
             $process.StandardInput.Close()

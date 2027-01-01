@@ -1,5 +1,7 @@
 #Requires -Version 7.6
 
+using namespace System.Collections.Generic
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -109,5 +111,19 @@ $request = & $module $newRequest @{ Command = 'zz-tool'; Environment = [ordered]
 # Assert
 Assert-Equal -Expected @('1', '2') -Actual @($request.Environment['A'], $request.Environment['B']) `
     -Message 'An ordered dictionary is copied as well'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Arrange
+$environment = [Dictionary[string, string]]::new()
+$environment['zz_one'] = '1'
+$environment['ZZ_ONE'] = '2'
+$systemTellsThemApart = -not $IsWindows
+
+# Act
+$request = & $module $newRequest @{ Command = 'zz-tool'; Environment = $environment }
+
+# Assert
+Assert-Equal -Expected $systemTellsThemApart -Actual ($request.Environment.Count -eq 2) `
+    -Message 'Names that differ in case alone are two variables only where the system says so'
 
 exit (Complete-TestRun)

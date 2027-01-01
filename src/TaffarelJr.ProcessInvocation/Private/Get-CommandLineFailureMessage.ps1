@@ -23,7 +23,7 @@ function Get-CommandLineFailureMessage {
     .PARAMETER Arguments
         The arguments it was given.
     .PARAMETER Result
-        What Invoke-CommandLineCapture returned.
+        What Invoke-CommandLineAfterCheck returned.
     .PARAMETER TimeoutSeconds
         The limit the call was given, for the message of a call that timed out.
     .PARAMETER Mask
