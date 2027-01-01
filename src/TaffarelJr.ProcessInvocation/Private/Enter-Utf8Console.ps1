@@ -14,12 +14,14 @@ function Enter-Utf8Console {
         so both are pinned: the child then writes UTF-8 and reads the UTF-8 it
         is sent.
 
-        The encoding is process-wide, so concurrent callers, such as
+        Every runspace sees the same encoding, so concurrent callers, such as
         ForEach-Object -Parallel runspaces, share one pin: the first in records
         the original encoding and the last out, through Exit-Utf8Console,
         restores it. Pinning and restoring per call lets an overlapping call
         restore a value another call already pinned, leaving UTF-8 behind, or
-        restore the original under a call that is still decoding.
+        restore the original under a call that is still decoding. The count is
+        this process's own: another process in the same console that lets go
+        of its pin restores the original under this one.
 
         Nothing is changed when the console is already UTF-8, or when there is
         no console at all (a service, a GUI host, a detached process), since

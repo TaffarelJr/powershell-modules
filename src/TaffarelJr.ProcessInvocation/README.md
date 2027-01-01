@@ -164,7 +164,12 @@ A message that can hold either goes through both.
   so a tool that writes to the console's code page writes UTF-8,
   and one that reads `-StdIn` through it reads UTF-8.
   The code pages are put back when the last call that pinned them ends,
-  also when several calls overlap, as in `ForEach-Object -Parallel`.
+  also when several calls of one process overlap,
+  as in `ForEach-Object -Parallel`.
+  Another process in the same console that uses this module keeps its own count,
+  so it can put them back just before a command of yours starts,
+  and that command's non-ASCII output comes back garbled.
+  Give a process that runs alongside another a console of its own.
   A tool that always writes UTF-16 or a legacy code page comes back garbled.
 - A Windows batch file (`.cmd`, `.bat`) has its arguments parsed again
   by cmd.exe.
