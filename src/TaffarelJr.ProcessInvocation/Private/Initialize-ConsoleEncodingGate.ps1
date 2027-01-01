@@ -1,11 +1,14 @@
 using namespace System.Threading
 
-function Get-ConsoleEncodingGate {
+function Initialize-ConsoleEncodingGate {
     <#
     .SYNOPSIS
-        Returns the process-wide record of who has the console encoding pinned.
+        Creates the process-wide record of who has the console encoding pinned,
+        unless it is there already, and returns it.
     .DESCRIPTION
-        Not exported. Process-wide because the console's encoding is, and a
+        Not exported. The module calls it once, when it is imported.
+
+        The record is process-wide because the console's encoding is, and a
         runspace's module state is not: every runspace that imports this module
         gets its own copy, so the record lives in the AppDomain, where they all
         see the same one. It is created under a lock so two runspaces arriving

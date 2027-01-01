@@ -8,6 +8,7 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
 }
 
 $script:CommandLineFakeSlot = $ExecutionContext.SessionState.Module.PrivateData['CommandLineFakeSlot']
+$script:ConsoleEncodingGate = Initialize-ConsoleEncodingGate
 
 Export-ModuleMember -Function @(
     'Hide-SecretValue'
