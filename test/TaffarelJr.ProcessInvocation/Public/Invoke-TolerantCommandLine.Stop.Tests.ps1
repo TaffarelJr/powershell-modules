@@ -26,4 +26,15 @@ Assert-Equal -Expected 0 -Actual $pinRecord.Depth `
     -Message 'A call stopped just as it has pinned the console lets go of it'
 Assert-Equal -Expected $where.Before -Actual $where.After -Message 'and PowerShell is back where it was'
 
+#───────────────────────────────────────────────────────────────────────────────
+# Arrange
+$stop.CommandName = 'Set-Location'
+
+# Act
+$where = Stop-CallAfterCommand @stop
+
+# Assert
+Assert-Equal -Expected $where.Before -Actual $where.After `
+    -Message 'A call stopped just as it has moved to its working directory goes back'
+
 exit (Complete-TestRun)

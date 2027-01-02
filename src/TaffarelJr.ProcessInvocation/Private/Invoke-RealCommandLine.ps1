@@ -30,11 +30,13 @@ function Invoke-RealCommandLine {
     )
 
     $hasOwnLocation = $null -ne $Request.WorkingDirectory
-    if ($hasOwnLocation) {
-        Push-Location -LiteralPath $Request.WorkingDirectory
-    }
-
+    $callerLocation = Get-Location
     try {
+        # Inside the try, so a call stopped as the location moves goes back.
+        if ($hasOwnLocation) {
+            Set-Location -LiteralPath $Request.WorkingDirectory
+        }
+
         $program = Find-ProgramPath -Command $Request.Command
         if (-not $program) {
             return New-NotStartedCommandLineResult -Reason (Get-ProgramNotFoundReason -Command $Request.Command)
@@ -53,7 +55,7 @@ function Invoke-RealCommandLine {
     }
     finally {
         if ($hasOwnLocation) {
-            Pop-Location
+            Set-Location -LiteralPath $callerLocation.Path
         }
     }
 }
