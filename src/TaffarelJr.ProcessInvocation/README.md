@@ -1,6 +1,6 @@
 # TaffarelJr.ProcessInvocation
 
-Runs an external command with its output captured,
+Runs an external program with its output captured,
 optionally with an environment of its own and a time limit,
 throwing a clear error when it fails,
 or reporting what happened instead,
@@ -31,11 +31,11 @@ $read.Ok        # True inside a repository, False outside one
 $read.Output    # one string per line git printed: the repository's folder
 ```
 
-`Invoke-CommandLine` returns the output, one line at a time,
-and throws when the command fails.
+`Invoke-CommandLine` returns what the command wrote to stdout,
+one line at a time, and throws when it fails.
 The message says what was being attempted and why it failed:
 the command line, quoted so it can be pasted back into PowerShell,
-the exit code, and what the command printed.
+the exit code, and what the command printed, stdout and then stderr.
 Wrap the call in `@()` to collect the lines as an array:
 one line, or none, would otherwise come back as a string or `$null`.
 
@@ -47,14 +47,17 @@ fatal: not a git repository (or any of the parent directories): .git
 Use it where a non-zero exit is an error.
 Where the failure is itself an answer, use `Invoke-TolerantCommandLine`,
 which never throws for what the command does.
-It returns a hashtable with `Ok`, `Started`, `ExitCode`, `Output`,
-`ErrorOutput`, and `TimedOut`:
+It returns one object,
+a `TaffarelJr.ProcessInvocation.CommandLineResult`,
+with `Ok`, `Started`, `ExitCode`, `Output`, `ErrorOutput`, and `TimedOut`.
+`Output` is what the command wrote to stdout
+and `ErrorOutput` what it wrote to stderr, always apart,
+so a warning cannot end up in what you parse.
 `Started` is false only when the command could not be run at all,
-and then `ExitCode` is 127 and `Output` holds the reason.
+and then `ExitCode` is 127 and `ErrorOutput` holds the reason.
 
 ```powershell
-$read = Invoke-TolerantCommandLine -Command 'git' `
-    -Argument @('rev-parse', '--show-toplevel') -SeparateStderr
+$read = Invoke-TolerantCommandLine -Command 'git' -Argument @('rev-parse', '--show-toplevel')
 if (-not $read.Started) {
     throw 'git is not installed.'
 }
@@ -62,8 +65,6 @@ if (-not $read.Started) {
 $root = if ($read.Ok) { $read.Output[0] }
 ```
 
-`-SeparateStderr` keeps stderr out of `Output`,
-for a command whose output you parse.
 `-StdIn` pipes text to the command instead of putting it in its arguments,
 and `-WorkingDirectory` says where it runs.
 
@@ -87,7 +88,7 @@ if ($read.TimedOut) {
 
 To show a message that may hold a secret, hide it first.
 `Hide-UrlCredential` replaces the user information of a URL, the part before
-its `@`, and `Hide-MaskedValue` replaces each value you name.
+its `@`, and `Hide-SecretValue` replaces each value you name.
 Pipe in the lines of a log to hide each on its own:
 
 ```powershell
@@ -97,7 +98,7 @@ Hide-UrlCredential -Text "Cloning $url"
 # Cloning https://***@github.com/o/r
 
 $password = 'SENTINEL_PASSWORD'
-Hide-MaskedValue -Text "Signing in with $password" -Mask $password
+Hide-SecretValue -Text "Signing in with $password" -Mask $password
 
 # Signing in with ***
 
@@ -114,36 +115,30 @@ A message that can hold either goes through both.
   so an `@` in one cannot hide another.
   A secret that is not part of a URL is shown as it is unless `-Mask` names it,
   and it belongs in `-StdIn` or `-Environment` where the tool allows.
-  `-Mask` does not change what the command returns,
-  or what an error raised by a PowerShell function run as the command says.
+  `-Mask` does not change what the command returns.
 - What the command printed comes back exactly as printed,
   from `Invoke-TolerantCommandLine` always
   and from `Invoke-CommandLine` on success.
   Run it through `Hide-UrlCredential`, a line at a time,
-  and `Hide-MaskedValue`, before showing it.
+  and `Hide-SecretValue`, before showing it.
 - A command that cannot be started,
-  or a `-WorkingDirectory` that does not exist,
+  or a `-WorkingDirectory` that does not exist or is not a folder,
   is a failure of `Invoke-CommandLine` too:
   `ACTIVITY failed: could not run COMMAND (REASON)`.
   `Invoke-TolerantCommandLine` reports it as `Started` false
   with `ExitCode` 127, the shell's own "command not found",
-  and the reason as its only output.
+  and the reason in `ErrorOutput`.
   On Windows a file whose extension is not in `PATHEXT`, such as a `.txt`,
   is not a program and is reported the same way, never opened.
 - `$LASTEXITCODE` is left holding the command's exit code
   after a failure of `Invoke-CommandLine`, 124 after a timeout,
-  and 0 after a success.
+  127 when nothing was started, and 0 after a success.
   `Invoke-TolerantCommandLine` resets it to 0 before it returns,
   so a tolerated failure does not leave a phantom for a later check.
-  The caller's `$PSNativeCommandUseErrorActionPreference`,
-  `$PSNativeCommandArgumentPassing`, and `$OutputEncoding` are not changed.
-- A function or alias with the command's name runs ahead of an executable,
-  as it would at the prompt, and a script file or a batch file runs too.
-  A PowerShell function gets no pipeline input unless `-StdIn` is given,
-  so it binds as it would called directly.
-  With `-Environment` or `-TimeoutSeconds` only an executable is run:
-  a function, alias, cmdlet, or script file is reported as a command
-  that could not be started.
+- Only an external program is run, a batch file included.
+  A PowerShell function, alias, cmdlet, or script file with the command's name
+  is never run: a function called `git` does not stand in for git.
+  Call PowerShell code directly, or run a script with `pwsh -File`.
   A wildcard character in `-Command` is part of the name,
   never a pattern.
 - `-TimeoutSeconds` takes 1 to 86400.
@@ -169,7 +164,12 @@ A message that can hold either goes through both.
   so a tool that writes to the console's code page writes UTF-8,
   and one that reads `-StdIn` through it reads UTF-8.
   The code pages are put back when the last call that pinned them ends,
-  also when several calls overlap, as in `ForEach-Object -Parallel`.
+  also when several calls of one process overlap,
+  as in `ForEach-Object -Parallel`.
+  Another process in the same console that uses this module keeps its own count,
+  so it can put them back just before a command of yours starts,
+  and that command's non-ASCII output comes back garbled.
+  Give a process that runs alongside another a console of its own.
   A tool that always writes UTF-16 or a legacy code page comes back garbled.
 - A Windows batch file (`.cmd`, `.bat`) has its arguments parsed again
   by cmd.exe.
@@ -181,13 +181,10 @@ A message that can hold either goes through both.
   or pass the value through `-StdIn`, `-Environment`, or a file.
   cmd.exe also splits an argument at `;` `,` and `=`, and drops an empty one,
   so the batch file's own `%1` and `%2` can be shifted.
-  An argument that is exactly `--%` is refused for a program,
-  because PowerShell drops it there even quoted,
-  unless `-Environment` or `-TimeoutSeconds` runs the program directly,
-  which passes it as it is.
-- Merged output keeps the order the lines arrived in.
-  With `-Environment` or `-TimeoutSeconds` the command is a process of its own,
-  and merged output is all of stdout followed by all of stderr.
+- Many tools write progress or a warning to stderr even when they succeed.
+  `Invoke-CommandLine` shows stderr only in a failure message,
+  so a call that needs it from a command that succeeds
+  uses `Invoke-TolerantCommandLine`.
 - `-Verbose` writes the command line to the verbose stream before the command
   runs, with the credential a URL carries and the `-Mask` values hidden.
   What goes to `-StdIn` is never shown.
@@ -206,8 +203,7 @@ A message that can hold either goes through both.
   not as a command that could not be started.
   A request has `Command` as the caller gave it, `Arguments`, `StdIn`,
   `WorkingDirectory` in full, `Environment`, and `TimeoutSeconds`,
-  each `$null` when the call did not give it;
-  and `SeparateStderr`, true or false.
+  each `$null` when the call did not give it.
   It is a copy, and never holds `-Mask`, because a mask is a secret.
   An answer is a dictionary of any kind,
   its keys matched without regard to case,
@@ -215,25 +211,24 @@ A message that can hold either goes through both.
   each optional, and an empty one is a success that printed nothing.
   A text is split into lines as a process's is.
   An answer that is not a dictionary, `$null` included, is refused,
-  and so is one that says `TimedOut` for a call that gave no `-TimeoutSeconds`,
-  which a real call cannot do.
-  The reason of a command that did not start is shown
-  with the credential a URL in it carries hidden.
+  and so is one a real call could not have:
+  `TimedOut` for a call that gave no `-TimeoutSeconds`,
+  or `Output` from a command that did not start.
+  The reason a command did not start is the answer's `ErrorOutput`,
+  shown with the credential a URL in it carries hidden.
   The checks that come before a command is looked for still run:
   an `-Environment` name that cannot be a variable's,
-  a `-WorkingDirectory` that does not exist, and the verbose line.
-  So do the checks on the arguments, judged by the name alone,
+  a `-WorkingDirectory` that is missing or not a folder, and the verbose line.
+  So does the check on a batch file's arguments, judged by the name alone,
   since nothing is looked for:
-  a name ending in `.cmd` or `.bat` is a batch file on Windows,
-  whose arguments cmd.exe would act on are refused,
-  and any other name is a program, which is refused `--%` through the call operator.
-  A call that breaks one is refused before the fake is asked.
+  a name ending in `.cmd` or `.bat` is a batch file on Windows.
+  A call that fails one never reaches the fake.
   A request's `Environment` holds the values the call gave,
   so a test that answers a call uses fake values.
 - `Hide-UrlCredential` errs toward hiding too much:
   an `@` later in the text hides everything up to it too.
   It does not hide a token in a query string, as in `?access_token=...`.
-  `Hide-MaskedValue` takes plain text and ignores a value
+  `Hide-SecretValue` takes plain text and ignores a value
   of fewer than four characters.
   Neither changes what a secret was given to.
   The help of each lists the rest.
@@ -248,18 +243,14 @@ the function stops where it failed,
 also under `-ErrorAction SilentlyContinue` and `Ignore`.
 `Invoke-CommandLine` throws when the command exits with a non-zero code,
 times out, cannot be started,
-or runs in a working directory that does not exist,
+or is given a working directory that is missing or not a folder,
 and returns no output for a call that failed.
 The other failures of the module's own are a `SecureString` given as `-Mask`,
 a `-WorkingDirectory` on a provider other than the file system,
 an answer from a fake that a real call cannot give,
 an `-Environment` name that cannot be a variable's,
-an argument a batch file cannot be trusted with,
-and a `--%` argument given to a program.
-Both invokers refuse the last three before the command runs.
-An error raised by a PowerShell function or script run as the command
-ends the call too, as calling it directly would;
-arguments that PowerShell command cannot bind are reported as not started.
+and an argument a batch file cannot be trusted with.
+Both invokers refuse the last two before the command runs.
 Nothing the command itself does makes `Invoke-TolerantCommandLine` throw:
 a non-zero exit, a timeout, and a command that cannot be started,
 including a blank command name,
@@ -268,6 +259,7 @@ The rest are PowerShell's own binding errors:
 `-Text` given an array,
 no text given at all,
 an empty `-Command`,
+a blank `-WorkingDirectory`, `$null` included,
 or a `-TimeoutSeconds` outside 1 to 86400.
 A piped object that is not a string becomes the string PowerShell shows for it,
 as `System.Collections.Hashtable` for `@{A=1}`, and is then hidden as text.

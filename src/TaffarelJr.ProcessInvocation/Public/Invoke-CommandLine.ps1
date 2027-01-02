@@ -18,8 +18,11 @@ function Invoke-CommandLine {
         activity, in each word of the command line, and in each line the
         command printed, each on its own, so an @ in one cannot hide another.
         A secret that is not part of a URL, and has to travel as an argument,
-        is named in -Mask and hidden the same way, as Hide-MaskedValue hides
+        is named in -Mask and hidden the same way, as Hide-SecretValue hides
         it.
+
+        It runs external programs only: a PowerShell function, alias, cmdlet,
+        or script of the same name is never run.
 
         The command never reads the console: with no -StdIn its input is
         already at its end, so a tool that asks a question reads no answer
@@ -31,14 +34,17 @@ function Invoke-CommandLine {
         comes back garbled.
 
         An argument that cmd.exe would act on, any of " & | < > ^ %, is refused
-        with a throw for a batch file. So is an argument that is exactly --%
-        for a program, because PowerShell drops it there, unless -Environment
-        or -TimeoutSeconds runs the program directly, which passes it as it is.
-        cmd.exe also splits a batch file's argument at ; , and =, and drops an
-        empty one, so the batch file's own %1 and %2 can be shifted.
+        with a throw for a batch file. cmd.exe also splits a batch file's
+        argument at ; , and =, and drops an empty one, so the batch file's own
+        %1 and %2 can be shifted.
 
-        Merged output keeps the order the lines arrived in. $LASTEXITCODE is
-        left holding the command's exit code.
+        Only stdout is returned, so a warning or progress the command writes to
+        stderr cannot end up in what the caller parses. A failure message shows
+        both, stdout first. To read what a command that succeeds writes to
+        stderr, use Invoke-TolerantCommandLine, which returns each on its own.
+
+        $LASTEXITCODE is left holding the command's exit code, 124 after a
+        timeout, or 127 when nothing was started.
 
         With -Verbose, the command line is written to the verbose stream before
         the command runs, with credentials and -Mask values hidden as in a
@@ -55,19 +61,14 @@ function Invoke-CommandLine {
     .PARAMETER Activity
         What was being attempted, as a phrase that reads before "failed".
     .PARAMETER Command
-        The command to run. A PowerShell function or alias of the same name
-        runs ahead of an executable, as it would typed at the prompt. A
-        function, cmdlet, or script run as the command gets no pipeline input
-        unless -StdIn is given, so it binds as it would called directly. A
-        relative path is looked up where the command runs: in -WorkingDirectory
-        when one is given. A wildcard character in it is part of the name, not
-        a pattern.
+        The program to run: a name to find on PATH, or a path. A PowerShell
+        function, alias, cmdlet, or script of the same name is never run; for a
+        script, run pwsh with -File. A relative path is looked up where the
+        command runs: in -WorkingDirectory when one is given. A wildcard
+        character in it is part of the name, not a pattern.
     .PARAMETER Argument
         One element per argument, as an explicit array; -Arguments is an alias.
-        The arguments of a PowerShell function, cmdlet, or script are
-        positional: @('-Y', 'why') binds '-Y' as the first positional value,
-        not as the parameter -Y. An empty string, an empty array, and $null are
-        all allowed.
+        An empty string, an empty array, and $null are all allowed.
     .PARAMETER StdIn
         Piped to the command instead of appearing in its arguments, as UTF-8
         with no byte order mark, followed by a line break. Use this for a value
@@ -76,46 +77,40 @@ function Invoke-CommandLine {
         credential, would be printed by it unless -Mask names it. A command
         that exits without reading it is not a failure.
     .PARAMETER WorkingDirectory
-        The directory to run in, a folder on disk. A missing one throws as a
-        command that could not start; one on another provider, such as
-        HKCU:\Software or Env:\, is refused with a throw naming it. A relative
-        one is relative to PowerShell's current location, which is also where
-        the command runs when this is left out.
+        The directory to run in, a folder on disk. A missing one, or a path that
+        is not a folder, throws as a command that could not start; one on
+        another provider, such as HKCU:\Software or Env:\, is refused with a
+        throw naming it. A relative one is relative to PowerShell's current
+        location, which is also where the command runs when this is left out. A
+        blank one, $null included, is refused, so a variable that was never set
+        cannot run the command in the wrong folder.
     .PARAMETER Environment
         Variables set for the command alone, over a copy of this process's; a
         $null value removes one. A name that is empty, blank, or contains '='
-        cannot be a variable's and is refused with a throw. The command is then
-        run directly, so it must be an executable, not a PowerShell function,
-        alias, or script.
+        cannot be a variable's and is refused with a throw.
     .PARAMETER TimeoutSeconds
         How long the whole call may take, 1 to 86400 seconds, before the
         command is killed, along with the processes it started, and the call
         throws, leaving $LASTEXITCODE at 124. One whose own parent has already
         exited cannot be found and keeps running, and the call gives up on the
-        output it holds open after a short grace. Like -Environment, it runs
-        the command directly.
-    .PARAMETER SeparateStderr
-        Returns only stdout, so a warning on stderr cannot end up in what the
-        caller parses. Stderr still appears in a failure message.
+        output it holds open after a short grace.
     .PARAMETER Mask
         Values to hide wherever this command shows them: in the failure message
         - the activity, each word of the command line, the reason, and each
         line the command printed - and in the verbose line. Each is replaced by
-        *** as Hide-MaskedValue does, so a value of fewer than four characters
+        *** as Hide-SecretValue does, so a value of fewer than four characters
         is ignored, and $null or an empty entry is too. In the lines the
         command printed, a value that holds a line break is hidden a line of it
-        at a time. What the command returns on success is not changed, and
-        neither is an error a PowerShell function run as the command raises
-        itself. Plain text only: a SecureString is refused, since it would hide
-        just its type name. Give a secret by variable: PowerShell's own error
-        view quotes the line of the calling script, so a secret written in it is
-        shown there.
+        at a time. What the command returns on success is not changed. Plain
+        text only: a SecureString is refused, since it would hide just its type
+        name. Give a secret by variable: PowerShell's own error view quotes the
+        line of the calling script, so a secret written in it is shown there.
     .INPUTS
         None.
     .OUTPUTS
-        System.String. The command's output, one line at a time, as a native
-        command's would be. Wrap the call in @() to collect it as an array: one
-        line, or none, would otherwise come back as a string or $null.
+        System.String. The command's stdout, one line at a time. Wrap the call
+        in @() to collect it as an array: one line, or none, would otherwise
+        come back as a string or $null.
     .EXAMPLE
         $files = @(Invoke-CommandLine -Activity 'Listing tracked files' -Command 'git' -Argument @('ls-files'))
 
@@ -137,7 +132,7 @@ function Invoke-CommandLine {
     .LINK
         Invoke-TolerantCommandLine
     .LINK
-        Hide-MaskedValue
+        Hide-SecretValue
     .LINK
         Hide-UrlCredential
     #>
@@ -158,14 +153,13 @@ function Invoke-CommandLine {
 
         [string]$StdIn,
 
+        [ValidatePattern('\S', ErrorMessage = '-WorkingDirectory is blank: give a folder, or leave it out.')]
         [string]$WorkingDirectory,
 
         [IDictionary]$Environment,
 
         [ValidateRange(1, 86400)]
         [int]$TimeoutSeconds,
-
-        [switch]$SeparateStderr,
 
         [object[]]$Mask
     )
@@ -176,16 +170,18 @@ function Invoke-CommandLine {
         $VerbosePreference = $PSCmdlet.GetVariableValue('VerbosePreference')
     }
 
+    # A refused call throws before there is a result.
+    $global:LASTEXITCODE = 127
+
     $masks = @(ConvertTo-MaskList -Mask $Mask)
     if ($null -eq $Argument) {
         $Argument = @()
     }
 
     $capture = @{
-        Command        = $Command
-        Arguments      = $Argument
-        SeparateStderr = $SeparateStderr
-        Mask           = $masks
+        Command   = $Command
+        Arguments = $Argument
+        Mask      = $masks
     }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
@@ -194,7 +190,8 @@ function Invoke-CommandLine {
     }
 
     $result = Invoke-CommandLineCapture @capture
-    if (-not $result.Started -or $result.TimedOut -or $result.ExitCode -ne 0) {
+    $global:LASTEXITCODE = $result.ExitCode
+    if (-not $result.Ok) {
         $failure = @{
             Activity  = $Activity
             Command   = $Command

@@ -27,7 +27,7 @@ function Get-CommandLineFailureMessage {
     .PARAMETER TimeoutSeconds
         The limit the call was given, for the message of a call that timed out.
     .PARAMETER Mask
-        Values to hide, as Hide-MaskedValue takes them.
+        Values to hide, as Hide-SecretValue takes them.
     .OUTPUTS
         The message, as a string.
     #>
@@ -45,7 +45,8 @@ function Get-CommandLineFailureMessage {
         [string[]]$Arguments = @(),
 
         [Parameter(Mandatory)]
-        [hashtable]$Result,
+        [PSTypeName('TaffarelJr.ProcessInvocation.CommandLineResult')]
+        [object]$Result,
 
         [int]$TimeoutSeconds,
 
@@ -57,7 +58,7 @@ function Get-CommandLineFailureMessage {
 
     if (-not $Result.Started) {
         $shownCommand = Hide-CommandLineSecret -Text $Command -Mask $Mask
-        $hidden = @($Result.Output | ForEach-Object { Hide-CommandLineSecret -Text $_ -Mask $linePieces })
+        $hidden = @($Result.ErrorOutput | ForEach-Object { Hide-CommandLineSecret -Text $_ -Mask $linePieces })
         $shownWhy = @($hidden | Where-Object { $_ }) -join ' '
         return "$shownActivity failed: could not run $shownCommand ($shownWhy)"
     }
@@ -71,7 +72,7 @@ function Get-CommandLineFailureMessage {
     $message = "$shownActivity failed: $call ($reason)"
 
     $lines = @(@($Result.Output) + @($Result.ErrorOutput))
-    $printed = @($lines | Hide-MaskedValue -Mask $linePieces | Hide-UrlCredential)
+    $printed = @($lines | Hide-SecretValue -Mask $linePieces | Hide-UrlCredential)
     $detail = ($printed -join "`n").Trim()
     if ($detail) {
         $message += "`n$detail"

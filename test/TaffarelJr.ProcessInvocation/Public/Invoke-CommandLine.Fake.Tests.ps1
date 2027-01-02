@@ -41,7 +41,7 @@ Assert-Equal -Expected 3 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCOD
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; ErrorOutput = 'gone' } } -ScriptBlock {
     try {
         Invoke-CommandLine -Command 'zz-tool' -Activity 'Running it'
     }
@@ -53,7 +53,7 @@ $run = Use-FakeInSlot -Respond { @{ Started = $false; Output = 'gone' } } -Scrip
 # Assert
 Assert-Equal -Expected 'Running it failed: could not run zz-tool (gone)' -Actual $run.Output[0] `
     -Message 'An answer that says the command did not start throws the not-started message'
-Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0, as there was no exit code'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127, as a shell does'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -82,7 +82,6 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
         Argument         = 'api', 'a b'
         Command          = 'zz-tool'
         Environment      = $environment
-        SeparateStderr   = $true
         StdIn            = 'body'
         TimeoutSeconds   = 30
         WorkingDirectory = $here
@@ -100,7 +99,6 @@ Assert-Equal -Expected (Convert-Path -LiteralPath $here) -Actual $request.Workin
     -Message 'and its working directory, in full'
 Assert-Equal -Expected 'sentinel' -Actual $request.Environment['ZZ_ONE'] -Message 'and its environment'
 Assert-Equal -Expected 30 -Actual $request.TimeoutSeconds -Message 'and its timeout'
-Assert-Equal -Expected $true -Actual $request.SeparateStderr -Message 'and whether stderr is kept apart'
 Assert-Equal -Expected $null -Actual $request.PSObject.Properties['Kind'] `
     -Message 'and nothing about what kind of command it is, which no fake looked for'
 
@@ -131,7 +129,6 @@ Assert-Equal -Expected $null -Actual $request.StdIn -Message 'and no stdin'
 Assert-Equal -Expected $null -Actual $request.WorkingDirectory -Message 'and no working directory'
 Assert-Equal -Expected $null -Actual $request.Environment -Message 'and no environment'
 Assert-Equal -Expected $null -Actual $request.TimeoutSeconds -Message 'and no timeout'
-Assert-Equal -Expected $false -Actual $request.SeparateStderr -Message 'and stderr merged'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -142,6 +139,18 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-Equal -Expected $null -Actual $run.Requests[0].PSObject.Properties['Mask'] `
     -Message 'A mask is a secret, so the request does not carry it'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Arrange
+$global:LASTEXITCODE = 0
+
+# Act / Assert
+Assert-Throws -ScriptBlock {
+    Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+        Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -Mask ([securestring]::new())
+    }
+} -MessageLike '*SecureString*' -Message 'A SecureString as a mask is refused'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127, since nothing was started'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -195,7 +204,7 @@ Assert-Throws -ScriptBlock {
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
-$answer = @{ Started = $false; Output = 'no route to https://u:SENTINEL_SECRET_123@h.example/o/r' }
+$answer = @{ Started = $false; ErrorOutput = 'no route to https://u:SENTINEL_SECRET_123@h.example/o/r' }
 
 # Act
 $run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
@@ -239,6 +248,23 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-That -Condition ($run.Output[0] -like 'Probing failed: could not run zz-tool (Working directory not found:*') `
     -Message 'A working directory that does not exist is reported'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 127'
+Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act
+$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+    try {
+        Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -WorkingDirectory $PSCommandPath
+    }
+    catch {
+        $_.Exception.Message
+    }
+}
+
+# Assert
+Assert-Equal -Expected "Probing failed: could not run zz-tool (Working directory is not a folder: $PSCommandPath)" `
+    -Actual $run.Output[0] -Message 'A working directory that is a file is reported as one, not as missing'
 Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -255,43 +281,9 @@ $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
 # Assert
 Assert-That -Condition ($run.Output[0] -like '*Environment*') `
     -Message 'An environment name that cannot be a variable''s is refused'
+Assert-Equal -Expected 127 -Actual $LASTEXITCODE -Message 'and a refused call leaves $LASTEXITCODE at 127 too'
 Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
 
-#───────────────────────────────────────────────────────────────────────────────
-# Arrange
-$stopParsing = '--%'
-
-# Act
-$run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
-    try {
-        Invoke-CommandLine -Command 'zz-tool' -Argument $stopParsing -Activity 'Probing'
-    }
-    catch {
-        $_.Exception.Message
-    }
-}
-
-# Assert
-Assert-That -Condition ($run.Output[0] -like "*Argument 1 is '--%'*") `
-    -Message 'A program given --% through the call operator is refused, as for a real one'
-Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and the fake is not asked'
-
-#───────────────────────────────────────────────────────────────────────────────
-$calls = @(
-    @{ Name = '-TimeoutSeconds'; Extra = @{ TimeoutSeconds = 5 } }
-    @{ Name = '-Environment'; Extra = @{ Environment = @{ ZZ_ONE = '1' } } }
-)
-foreach ($row in $calls) {
-    # Act
-    $extra = $row.Extra
-    $run = Use-FakeInSlot -Respond { @{ Output = 'ok' } } -ScriptBlock {
-        Invoke-CommandLine -Command 'zz-tool' -Argument $stopParsing -Activity 'Probing' @extra
-    }
-
-    # Assert
-    Assert-Equal -Expected @('ok') -Actual $run.Output `
-        -Message "--% is allowed for a program run directly, as with $($row.Name)"
-}
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
@@ -336,5 +328,28 @@ $result = Invoke-TolerantCommandLine -Command 'zz-no-such-tool' -Argument 'x'
 # Assert
 Assert-Equal -Expected $false -Actual $result.Started `
     -Message 'With no fake in place a call runs as usual, and finds no such command'
+
+#───────────────────────────────────────────────────────────────────────────────
+$rows = @(
+    @{ Case = 'empty'; Path = '' }
+    @{ Case = 'made of spaces'; Path = '  ' }
+    @{ Case = '$null'; Path = $null }
+)
+foreach ($row in $rows) {
+    # Act
+    $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+        try {
+            Invoke-CommandLine -Command 'zz-tool' -Activity 'Probing' -WorkingDirectory $row.Path
+        }
+        catch {
+            $_.Exception.Message
+        }
+    }
+
+    # Assert
+    Assert-That -Condition ("$($run.Output)" -like '*-WorkingDirectory is blank: give a folder, or leave it out.*') `
+        -Message "A working directory that is $($row.Case) is refused"
+    Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and nothing runs'
+}
 
 exit (Complete-TestRun)

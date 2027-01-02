@@ -1,44 +1,32 @@
 using namespace System.Collections
-using namespace System.Management.Automation
 
 function Invoke-CommandLineCapture {
     <#
     .SYNOPSIS
-        Runs an external command and returns its exit code and output.
+        Runs an external program and returns its exit code and output.
     .DESCRIPTION
         Not exported - the one place output is captured, so
         Invoke-TolerantCommandLine and every command built on it cannot
         disagree about it.
 
-        By default stderr is merged into the output, in the order it arrived:
-        many tools write ordinary progress there even on success, and some
-        write their error bodies to stdout, so a caller needs both whichever a
-        tool favors. -SeparateStderr keeps it apart instead, for a caller that
-        parses stdout and cannot have a warning in it. A blank line on stderr
-        stays a blank line.
+        Only a program is run: a PowerShell function, alias, cmdlet, or script
+        of the same name is passed over.
 
-        The command never reads the console: with no -StdIn its input is already
-        at its end, so a tool that asks a question reads no answer instead of
-        waiting, unseen, for one.
+        Stdout and stderr are kept apart: many tools write ordinary progress or
+        a warning to stderr even on success, which must not end up in what a
+        caller parses.
 
         Output is decoded as UTF-8, and the console's code pages are pinned to
         UTF-8 for the call, so a tool that writes to the console's code page
         writes UTF-8, and one that reads -StdIn through it reads UTF-8.
 
-        An argument that cmd.exe would act on is refused for a batch file, and
-        an argument that is exactly --% is refused for a program, because
-        PowerShell drops it, unless the program is run directly.
+        An argument that cmd.exe would act on is refused for a batch file.
 
-        -Environment and -TimeoutSeconds are what PowerShell's call operator
-        cannot do, so a call using either goes to Invoke-CommandLineProcess,
-        which runs the program directly: it must be an executable,
-        not a PowerShell function, alias, or script.
-
-        A command that cannot be started at all, whether not found, not
-        executable, given arguments a PowerShell command cannot bind, or in no
-        such working directory, is reported rather than thrown, so each caller
-        decides what that means: Started is $false, ExitCode is 127 (the
-        shell's own "command not found"), and Output is the reason, with any
+        A program that cannot be started at all, whether not found, not
+        executable, or given a working directory that is missing or not a
+        folder, is reported rather than thrown, so each caller decides what
+        that means: Started is $false, ExitCode is 127 (the shell's own
+        "command not found"), and ErrorOutput is the reason, with any
         credential a URL in it carries hidden.
 
         It is the one place every call passes through, so it is where the
@@ -46,38 +34,32 @@ function Invoke-CommandLineCapture {
         What it returns is not masked: each caller decides what to show.
 
         While a test has put a fake in the slot the manifest names, every call
-        is answered by it and nothing runs, before any command is looked for,
-        whichever route the call would have taken. The call's arguments are
-        checked first, as for a real command, by its name alone, since none is
-        looked for, so a call a real one refuses is refused and the fake never
-        sees it.
+        is answered by it and nothing runs, before any program is looked for.
+        The call's arguments are checked first, as for a real program, by its
+        name alone, since none is looked for, so a call a real one refuses is
+        refused and the fake never sees it.
     .PARAMETER Command
-        The command to run. Through the call operator a PowerShell function or
-        alias of the same name runs ahead of an executable, as it would typed at
-        the prompt.
+        The program to run: a name to find on PATH, or a path.
     .PARAMETER Arguments
         One element for each argument.
     .PARAMETER StdIn
-        Piped to the command, as UTF-8 with no byte-order mark, followed by a
+        Written to the program, as UTF-8 with no byte-order mark, followed by a
         line break.
     .PARAMETER WorkingDirectory
         The folder to run in.
     .PARAMETER Environment
-        Variables set for the command alone. Runs the command directly.
+        Variables set for the program alone.
     .PARAMETER TimeoutSeconds
-        How long the whole call may take before the command is killed. Runs the
-        command directly.
-    .PARAMETER SeparateStderr
-        Returns stderr as ErrorOutput instead of merging it into Output.
+        How long the whole call may take before the program is killed.
     .PARAMETER Mask
         Values to hide in the verbose line and in a refusal that names the
         working directory.
     .OUTPUTS
-        A hashtable with Started, ExitCode, Output (string[]), ErrorOutput
-        (string[]) and TimedOut.
+        TaffarelJr.ProcessInvocation.CommandLineResult, as
+        New-CommandLineResult makes it.
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [string]$Command,
@@ -94,14 +76,10 @@ function Invoke-CommandLineCapture {
 
         [int]$TimeoutSeconds,
 
-        [switch]$SeparateStderr,
-
         [string[]]$Mask
     )
 
     Assert-CommandLineEnvironment -Environment $Environment
-
-    $global:LASTEXITCODE = 0
 
     $verbose = @{
         Command   = $Command
@@ -117,44 +95,31 @@ function Invoke-CommandLineCapture {
     $location = $null
     if ($WorkingDirectory) {
         $directory = Resolve-CommandLineWorkingDirectory -Path $WorkingDirectory -Mask $Mask
-        if (-not $directory.Found) {
-            $shown = Hide-UrlCredential -Text $WorkingDirectory
-            return Get-NotStartedResult -Reason "Working directory not found: $shown"
+        if ($directory.Reason) {
+            return Get-NotStartedResult -Reason $directory.Reason
         }
 
         $location = $directory.Path
     }
 
-    $requestFields = @{
-        Command        = $Command
-        Arguments      = $Arguments
-        SeparateStderr = $SeparateStderr
-    }
-    if ($location) {
-        $requestFields.WorkingDirectory = $location
-    }
-
+    $call = @{ Arguments = $Arguments }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds') {
         if ($PSBoundParameters.ContainsKey($name)) {
-            $requestFields[$name] = $PSBoundParameters[$name]
+            $call[$name] = $PSBoundParameters[$name]
         }
     }
-
-    $isDirect = $Environment -or $TimeoutSeconds -gt 0
 
     $fake = [AppDomain]::CurrentDomain.GetData($script:CommandLineFakeSlot)
     if ($null -ne $fake) {
-        Assert-ArgumentsReachCommandUnchanged -Kind (Get-CommandLineKind -Name $Command) -Name $Command `
-            -Arguments $Arguments -IsDirect:$isDirect
+        Assert-BatchFileArgumentHasNoCmdMetacharacter -Program $Command -Arguments $Arguments
 
-        $request = New-CommandLineRequest @requestFields
-        $answer = $fake.Respond($request)
-        $faked = ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $answer
-        if ($faked.Started) {
-            $global:LASTEXITCODE = $faked.ExitCode
+        if ($location) {
+            $call.WorkingDirectory = $location
         }
 
-        return $faked
+        $request = New-CommandLineRequest -Command $Command @call
+        $answer = $fake.Respond($request)
+        return ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $answer
     }
 
     if ($location) {
@@ -162,39 +127,21 @@ function Invoke-CommandLineCapture {
     }
 
     try {
-        $resolved = Find-CommandLineTarget -Command $Command -ApplicationOnly:$isDirect
-
-        $kind = Get-CommandLineKind -Resolved $resolved
-        $found = $kind -eq 'Other' ? '' : $resolved.Source
-        Assert-ArgumentsReachCommandUnchanged -Kind $kind -Name $found -Arguments $Arguments -IsDirect:$isDirect
-
-        if ($isDirect) {
-            $direct = @{
-                Command        = $Command
-                Resolved       = $resolved
-                Arguments      = $Arguments
-                SeparateStderr = $SeparateStderr
-            }
-            foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds') {
-                if ($PSBoundParameters.ContainsKey($name)) {
-                    $direct[$name] = $PSBoundParameters[$name]
-                }
-            }
-
-            return Invoke-CommandLineDirect @direct
+        $program = Find-ProgramPath -Command $Command
+        if (-not $program) {
+            $reason = "'$Command' is not a program on PATH, and not the path to one."
+            return Get-NotStartedResult -Reason (Hide-UrlCredential -Text $reason)
         }
 
-        $run = @{
-            Command        = $Command
-            Resolved       = $resolved
-            Arguments      = $Arguments
-            SeparateStderr = $SeparateStderr
-        }
-        if ($PSBoundParameters.ContainsKey('StdIn')) {
-            $run.StdIn = $StdIn
-        }
+        Assert-BatchFileArgumentHasNoCmdMetacharacter -Program $program -Arguments $Arguments
 
-        return Invoke-CommandLineOperator @run
+        Enter-Utf8Console
+        try {
+            return Invoke-CommandLineProcess -Program $program @call
+        }
+        finally {
+            Exit-Utf8Console
+        }
     }
     finally {
         if ($location) {

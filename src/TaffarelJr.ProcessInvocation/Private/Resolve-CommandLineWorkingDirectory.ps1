@@ -1,22 +1,24 @@
 function Resolve-CommandLineWorkingDirectory {
     <#
     .SYNOPSIS
-        Says whether a working directory exists, and returns its path on disk.
+        Returns a working directory's full path on disk, or the reason a
+        program cannot start there.
     .DESCRIPTION
         Not exported. A program can only start in a folder on disk; on another
         provider it would quietly start in the last file-system folder
-        PowerShell was in, so a folder on another provider is refused. A
-        folder that does not exist is not refused: the caller reports a
-        command that could not start. The path is read against PowerShell's
-        location, not the process's.
+        PowerShell was in, so a folder on another provider is refused. One
+        that does not exist, or is not a folder, is not refused: the caller
+        reports a command that could not start. The path is read against
+        PowerShell's location, not the process's.
     .PARAMETER Path
         The folder, as the caller gave it.
     .PARAMETER Mask
-        Values to hide in the message of the refusal, as Hide-MaskedValue takes
+        Values to hide in the message of the refusal, as Hide-SecretValue takes
         them. The credential a URL carries is hidden there too.
     .OUTPUTS
-        An object with Found, and Path, the full path on disk, when it was
-        found.
+        An object with Path, the full path on disk, and Reason, why there is
+        none, with the credential a URL in it carries hidden. One of the two
+        is $null.
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
@@ -28,7 +30,13 @@ function Resolve-CommandLineWorkingDirectory {
     )
 
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-        return [PSCustomObject]@{ Found = $false; Path = $null }
+        $shown = Hide-UrlCredential -Text $Path
+        $reason = "Working directory not found: $shown"
+        if (Test-Path -LiteralPath $Path -PathType Leaf) {
+            $reason = "Working directory is not a folder: $shown"
+        }
+
+        return [PSCustomObject]@{ Path = $null; Reason = $reason }
     }
 
     $resolved = Resolve-Path -LiteralPath $Path | Select-Object -First 1
@@ -38,5 +46,5 @@ function Resolve-CommandLineWorkingDirectory {
         throw "-WorkingDirectory '$shown' is on the $provider provider: give a folder on disk."
     }
 
-    return [PSCustomObject]@{ Found = $true; Path = $resolved.ProviderPath }
+    return [PSCustomObject]@{ Path = $resolved.ProviderPath; Reason = $null }
 }

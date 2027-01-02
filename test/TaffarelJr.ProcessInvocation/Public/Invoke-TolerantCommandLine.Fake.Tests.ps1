@@ -20,10 +20,13 @@ $run = Use-FakeInSlot -Respond { $answer } -ScriptBlock {
 $result = $run.Output[0]
 
 # Assert
+Assert-Equal -Expected 'TaffarelJr.ProcessInvocation.CommandLineResult' -Actual $result.PSObject.TypeNames[0] `
+    -Message 'An answer is returned as the object a real call returns'
+Assert-Equal -Expected $false -Actual $result.Ok -Message 'and a failure is not Ok'
 Assert-Equal -Expected $true -Actual $result.Started -Message 'An answered command that is not installed starts'
 Assert-Equal -Expected 2 -Actual $result.ExitCode -Message 'with the exit code the answer gave'
-Assert-Equal -Expected @('o', 'e') -Actual $result.Output -Message 'and its output merged with stderr'
-Assert-Equal -Expected @() -Actual $result.ErrorOutput -Message 'and nothing apart'
+Assert-Equal -Expected @('o') -Actual $result.Output -Message 'and its stdout in Output'
+Assert-Equal -Expected @('e') -Actual $result.ErrorOutput -Message 'and its stderr in ErrorOutput'
 Assert-Equal -Expected $false -Actual $result.TimedOut -Message 'and no timeout'
 Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0, as for a tolerated failure'
 Assert-Equal -Expected @('pr', 'list') -Actual $run.Requests[0].Arguments `
@@ -31,19 +34,7 @@ Assert-Equal -Expected @('pr', 'list') -Actual $run.Requests[0].Arguments `
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeInSlot -Respond { @{ ErrorOutput = 'e'; Output = 'o' } } -ScriptBlock {
-    Invoke-TolerantCommandLine -Command 'zz-tool' -SeparateStderr
-}
-$result = $run.Output[0]
-
-# Assert
-Assert-Equal -Expected @('o') -Actual $result.Output -Message 'With -SeparateStderr stdout is on its own'
-Assert-Equal -Expected @('e') -Actual $result.ErrorOutput -Message 'and stderr is on its own'
-Assert-Equal -Expected $true -Actual $run.Requests[0].SeparateStderr -Message 'and the fake was told'
-
-#───────────────────────────────────────────────────────────────────────────────
-# Act
-$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = 'gone' } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; ErrorOutput = 'gone' } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 $result = $run.Output[0]
@@ -52,17 +43,17 @@ $result = $run.Output[0]
 Assert-Equal -Expected $false -Actual $result.Started `
     -Message 'An answer that says the command did not start is reported, not thrown'
 Assert-Equal -Expected 127 -Actual $result.ExitCode -Message 'with exit code 127'
-Assert-Equal -Expected @('gone') -Actual $result.Output -Message 'and the reason as its output'
+Assert-Equal -Expected @('gone') -Actual $result.ErrorOutput -Message 'and the reason in ErrorOutput'
 Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Message 'and leaves $LASTEXITCODE at 0'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = "first`n`nsecond" } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; ErrorOutput = "first`n`nsecond" } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 
 # Assert
-Assert-Equal -Expected @('first', 'second') -Actual $run.Output[0].Output `
+Assert-Equal -Expected @('first', 'second') -Actual $run.Output[0].ErrorOutput `
     -Message 'A reason with a blank line is reported without it, not thrown'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -72,7 +63,8 @@ $run = Use-FakeInSlot -Respond { @{ Started = $false } } -ScriptBlock {
 }
 
 # Assert
-Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path to one.") -Actual $run.Output[0].Output `
+Assert-Equal -Expected @("'zz-tool' is not a program on PATH, and not the path to one.") `
+    -Actual $run.Output[0].ErrorOutput `
     -Message 'An answer that gives no reason gets the usual one'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -80,12 +72,13 @@ Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path t
 $reason = "one https://u1:SENTINEL_SECRET_123@h.example/a`ntwo https://u2:SENTINEL_SECRET_456@h.example/b"
 
 # Act
-$run = Use-FakeInSlot -Respond { @{ Started = $false; Output = $reason } } -ScriptBlock {
+$run = Use-FakeInSlot -Respond { @{ Started = $false; ErrorOutput = $reason } } -ScriptBlock {
     Invoke-TolerantCommandLine -Command 'zz-tool'
 }
 
 # Assert
-Assert-Equal -Expected @('one https://***@h.example/a', 'two https://***@h.example/b') -Actual $run.Output[0].Output `
+Assert-Equal -Expected @('one https://***@h.example/a', 'two https://***@h.example/b') `
+    -Actual $run.Output[0].ErrorOutput `
     -Message 'The credential in each line of a reason is hidden'
 
 #───────────────────────────────────────────────────────────────────────────────
@@ -135,14 +128,26 @@ Assert-Throws -ScriptBlock {
 } -MessageLike '*must answer with a dictionary*' -Message 'An answer that is not a dictionary is refused, not reported'
 
 #───────────────────────────────────────────────────────────────────────────────
-# Arrange
-$stopParsing = '--%'
-
-# Act / Assert
-Assert-Throws -ScriptBlock {
-    Use-FakeInSlot -Respond { @{} } -ScriptBlock {
-        Invoke-TolerantCommandLine -Command 'zz-tool' -Argument $stopParsing
+$rows = @(
+    @{ Case = 'empty'; Path = '' }
+    @{ Case = 'made of spaces'; Path = '  ' }
+    @{ Case = '$null'; Path = $null }
+)
+foreach ($row in $rows) {
+    # Act
+    $run = Use-FakeInSlot -Respond { @{} } -ScriptBlock {
+        try {
+            Invoke-TolerantCommandLine -Command 'zz-tool' -WorkingDirectory $row.Path
+        }
+        catch {
+            $_.Exception.Message
+        }
     }
-} -MessageLike "*Argument 1 is '--%'*" -Message 'A program given --% through the call operator is refused, not reported'
+
+    # Assert
+    Assert-That -Condition ("$($run.Output)" -like '*-WorkingDirectory is blank: give a folder, or leave it out.*') `
+        -Message "A working directory that is $($row.Case) is refused"
+    Assert-Equal -Expected 0 -Actual $run.Requests.Count -Message 'and nothing runs'
+}
 
 exit (Complete-TestRun)

@@ -36,21 +36,6 @@ foreach ($character in $characters) {
         -Message "An argument holding $character is refused for an answered batch file, as for a real one"
 }
 
-#───────────────────────────────────────────────────────────────────────────────
-$extras = @(
-    @{ Name = '-Environment'; Extra = @{ Environment = @{ ZZ_ONE = '1' } } }
-    @{ Name = '-TimeoutSeconds'; Extra = @{ TimeoutSeconds = 5 } }
-)
-foreach ($row in $extras) {
-    # Act / Assert
-    $extra = $row.Extra
-    Assert-Throws -ScriptBlock {
-        Use-FakeInSlot -Respond { @{} } -ScriptBlock {
-            Invoke-CommandLine -Command 'zz-tool.cmd' -Argument 'a&b' -Activity 'Probing' @extra
-        }
-    } -MessageLike '*Argument 1 for the batch file*' `
-        -Message "The refusal holds when the batch file is run directly, as with $($row.Name)"
-}
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act

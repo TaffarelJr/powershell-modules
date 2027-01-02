@@ -184,6 +184,7 @@ with both values written as compact JSON:
   so `gh` is `GH`, but not `gh.exe` or a full path to it,
   and `python3.12` is not `python3.11`.
   A fake with only a `Command` succeeds and prints nothing.
+  One with `Started` as `$false` gives its reason in `ErrorOutput`.
   Several fakes of one command answer its calls in the order listed,
   and the last one repeats.
 - A call to a command that no fake names is recorded

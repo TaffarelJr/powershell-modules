@@ -15,7 +15,7 @@ function Write-CommandLineVerboseLine {
     .PARAMETER WorkingDirectory
         The folder it runs in, as the caller gave it; none when left out.
     .PARAMETER Mask
-        Values to hide, as Hide-MaskedValue takes them.
+        Values to hide, as Hide-SecretValue takes them.
     #>
     [CmdletBinding()]
     param(

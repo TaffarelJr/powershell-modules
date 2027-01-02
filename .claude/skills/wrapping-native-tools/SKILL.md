@@ -21,7 +21,7 @@ the owner's harness, where it is installed.
 
 ## Layers
 
-- `TaffarelJr.ProcessInvocation`: `Invoke-CommandLine` streams the output
+- `TaffarelJr.ProcessInvocation`: `Invoke-CommandLine` streams the stdout
   lines and throws on a non-zero exit; `Invoke-TolerantCommandLine` never throws
   for the command's own failure and returns one result. `Get-Help` lists their
   parameters.
@@ -73,9 +73,9 @@ the owner's harness, where it is installed.
 ## Output and exit codes
 
 - Parse stdout only, in a machine format: `--porcelain -z`, `--json` with named
-  fields, `--format` with NUL or unit-separator delimiters. Keep stderr apart
-  (`-SeparateStderr`) and show it in the failure message. Never merge the two
-  into what you parse.
+  fields, `--format` with NUL or unit-separator delimiters. `Output` is stdout
+  alone and `ErrorOutput` is stderr: show stderr in the failure message, and
+  never merge the two into what you parse.
 - A non-zero exit throws with a specific message: the activity, the command
   line (credentials hidden), the exit code or HTTP status, and the tool's own
   words. A tool that cannot be started throws "could not run TOOL (REASON)".

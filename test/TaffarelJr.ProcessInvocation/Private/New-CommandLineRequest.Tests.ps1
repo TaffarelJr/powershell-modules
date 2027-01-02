@@ -24,7 +24,6 @@ Assert-Equal -Expected $null -Actual $request.StdIn -Message 'StdIn is $null whe
 Assert-Equal -Expected $null -Actual $request.WorkingDirectory -Message 'and so is WorkingDirectory'
 Assert-Equal -Expected $null -Actual $request.Environment -Message 'and Environment'
 Assert-Equal -Expected $null -Actual $request.TimeoutSeconds -Message 'and TimeoutSeconds'
-Assert-Equal -Expected $false -Actual $request.SeparateStderr -Message 'stderr is merged unless asked'
 Assert-Equal -Expected $null -Actual $request.PSObject.Properties['Kind'] `
     -Message 'and says nothing of the kind of command'
 
@@ -37,7 +36,6 @@ $parameters = @{
     WorkingDirectory = [System.IO.Path]::GetTempPath()
     Environment      = @{ ZZ_ONE = '1' }
     TimeoutSeconds   = 7
-    SeparateStderr   = [switch]$true
 }
 
 # Act
@@ -50,8 +48,7 @@ Assert-Equal -Expected '' -Actual $request.StdIn -Message 'an empty StdIn is giv
 Assert-Equal -Expected $parameters.WorkingDirectory -Actual $request.WorkingDirectory `
     -Message 'the working directory is kept'
 Assert-Equal -Expected @{ ZZ_ONE = '1' } -Actual $request.Environment -Message 'the environment is kept'
-Assert-Equal -Expected 7 -Actual $request.TimeoutSeconds -Message 'the timeout is kept'
-Assert-Equal -Expected $true -Actual $request.SeparateStderr -Message 'and so is -SeparateStderr'
+Assert-Equal -Expected 7 -Actual $request.TimeoutSeconds -Message 'and so is the timeout'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange

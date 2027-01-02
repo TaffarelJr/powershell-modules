@@ -88,7 +88,7 @@ try {
     # Assert
     Assert-Equal -Expected $false -Actual $run.Output[0]['Started'] `
         -Message 'A call to a command no fake names is answered as not started'
-    Assert-Equal -Expected "Use-FakeCommandLine has no fake for 'zz-other'." -Actual $run.Output[0]['Output'] `
+    Assert-Equal -Expected "Use-FakeCommandLine has no fake for 'zz-other'." -Actual $run.Output[0]['ErrorOutput'] `
         -Message 'with a reason that names the command'
     Assert-Equal -Expected 'zz-other' -Actual $run.Calls[0].Command -Message 'and recorded all the same'
 

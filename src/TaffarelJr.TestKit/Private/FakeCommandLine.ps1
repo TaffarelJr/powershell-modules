@@ -69,8 +69,8 @@ class FakeCommandLine {
 
     static [object] NewNotFakedAnswer([string]$command) {
         return @{
-            Started = $false
-            Output  = "Use-FakeCommandLine has no fake for '$command'."
+            Started     = $false
+            ErrorOutput = "Use-FakeCommandLine has no fake for '$command'."
         }
     }
 

@@ -10,7 +10,7 @@ foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot/Private, $PSScriptRoo
 $script:CommandLineFakeSlot = $ExecutionContext.SessionState.Module.PrivateData['CommandLineFakeSlot']
 
 Export-ModuleMember -Function @(
-    'Hide-MaskedValue'
+    'Hide-SecretValue'
     'Hide-UrlCredential'
     'Invoke-CommandLine'
     'Invoke-TolerantCommandLine'

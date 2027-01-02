@@ -11,10 +11,9 @@ $modulePath = Join-Path $sourceRoot 'TaffarelJr.ProcessInvocation.psd1'
 Import-Module $modulePath
 $module = Get-Module -Name TaffarelJr.ProcessInvocation
 $convert = {
-    param($Answer, $Separate = $false, $Timeout = $null)
+    param($Answer, $Timeout = $null)
     $request = [PSCustomObject]@{
         Command        = 'zz-tool'
-        SeparateStderr = $Separate
         TimeoutSeconds = $Timeout
     }
     ConvertTo-CommandLineResultFromFakeAnswer -Request $request -Answer $Answer
@@ -74,91 +73,99 @@ Assert-Equal -Expected $true -Actual $result.Started -Message 'An answer that sa
 $result = & $module $convert @{ ErrorOutput = 'e'; Output = 'o' }
 
 # Assert
-Assert-Equal -Expected @('o', 'e') -Actual $result.Output -Message 'Stderr follows stdout in the merged output'
-Assert-Equal -Expected @() -Actual $result.ErrorOutput -Message 'and nothing is left apart'
+Assert-Equal -Expected @('o') -Actual $result.Output -Message 'Output is stdout on its own'
+Assert-Equal -Expected @('e') -Actual $result.ErrorOutput -Message 'and ErrorOutput is stderr on its own'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
 $result = & $module $convert @{ ErrorOutput = 'e' }
 
 # Assert
-Assert-Equal -Expected @('e') -Actual $result.Output -Message 'Stderr alone is the merged output when stdout is empty'
+Assert-Equal -Expected @() -Actual $result.Output -Message 'A command that wrote only to stderr has no Output'
+Assert-That -Condition ($result.ErrorOutput -is [string[]]) -Message 'and one line of stderr is still an array'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$result = & $module $convert @{ ErrorOutput = 'e'; Output = 'o' } $true
-
-# Assert
-Assert-Equal -Expected @('o') -Actual $result.Output -Message 'With -SeparateStderr stdout is on its own'
-Assert-Equal -Expected @('e') -Actual $result.ErrorOutput -Message 'and stderr is on its own'
-
-#───────────────────────────────────────────────────────────────────────────────
-# Act
-$result = & $module $convert @{ Output = 'no such tool'; Started = $false }
+$result = & $module $convert @{ ErrorOutput = 'no such tool'; Started = $false }
 
 # Assert
 Assert-Equal -Expected $false -Actual $result.Started -Message 'A command that did not start says so'
 Assert-Equal -Expected 127 -Actual $result.ExitCode -Message 'with exit code 127'
-Assert-Equal -Expected @('no such tool') -Actual $result.Output -Message 'and the answer is the reason'
+Assert-Equal -Expected @('no such tool') -Actual $result.ErrorOutput -Message 'and its ErrorOutput is the reason'
+Assert-Equal -Expected @() -Actual $result.Output -Message 'and it printed nothing'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act / Assert
+Assert-Throws -ScriptBlock { & $module $convert @{ Output = 'no such tool'; Started = $false } } `
+    -MessageLike '*A fake answered Output for a command that did not start*Give the reason as ErrorOutput.*' `
+    -Message 'Output from a command that did not start is refused, as a real call cannot have it'
+
+#───────────────────────────────────────────────────────────────────────────────
+# Act
+$result = & $module $convert @{ ErrorOutput = 'gone'; Output = ''; Started = $false }
+
+# Assert
+Assert-Equal -Expected @('gone') -Actual $result.ErrorOutput -Message 'but an empty Output is none'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
 $result = & $module $convert @{ Started = $false }
 
 # Assert
-Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path to one.") -Actual $result.Output `
+Assert-Equal -Expected @("'zz-tool' is not a program on PATH, and not the path to one.") -Actual $result.ErrorOutput `
     -Message 'A command that did not start, with no reason given, names the command'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$result = & $module $convert @{ Started = $false; Output = "first`nsecond" }
+$result = & $module $convert @{ Started = $false; ErrorOutput = "first`nsecond" }
 
 # Assert
-Assert-Equal -Expected @('first', 'second') -Actual $result.Output -Message 'A reason of several lines is kept in full'
+Assert-Equal -Expected @('first', 'second') -Actual $result.ErrorOutput `
+    -Message 'A reason of several lines is kept in full'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$result = & $module $convert @{ Started = $false; Output = "first`n`nsecond" }
+$result = & $module $convert @{ Started = $false; ErrorOutput = "first`n`nsecond" }
 
 # Assert
-Assert-Equal -Expected @('first', 'second') -Actual $result.Output -Message 'A blank line in a reason is dropped'
+Assert-Equal -Expected @('first', 'second') -Actual $result.ErrorOutput -Message 'A blank line in a reason is dropped'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$result = & $module $convert @{ Started = $false; Output = "`n" }
+$result = & $module $convert @{ Started = $false; ErrorOutput = "`n" }
 
 # Assert
-Assert-Equal -Expected @("'zz-tool' is not a command on PATH, and not the path to one.") -Actual $result.Output `
+Assert-Equal -Expected @("'zz-tool' is not a program on PATH, and not the path to one.") -Actual $result.ErrorOutput `
     -Message 'A reason of blank lines only is no reason, so the usual one is given'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
-$answer = @{ Started = $false; Output = 'no route to https://user:SENTINEL_SECRET_123@h.example/o/r' }
+$answer = @{ Started = $false; ErrorOutput = 'no route to https://user:SENTINEL_SECRET_123@h.example/o/r' }
 
 # Act
 $result = & $module $convert $answer
 
 # Assert
-Assert-Equal -Expected @('no route to https://***@h.example/o/r') -Actual $result.Output `
+Assert-Equal -Expected @('no route to https://***@h.example/o/r') -Actual $result.ErrorOutput `
     -Message 'The credential a URL in a reason carries is hidden'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Arrange
 $answer = @{
-    Started = $false
-    Output  = "one https://u1:SENTINEL_SECRET_123@h.example/a`ntwo https://u2:SENTINEL_SECRET_456@h.example/b"
+    Started     = $false
+    ErrorOutput = "one https://u1:SENTINEL_SECRET_123@h.example/a`ntwo https://u2:SENTINEL_SECRET_456@h.example/b"
 }
 
 # Act
 $result = & $module $convert $answer
 
 # Assert
-Assert-Equal -Expected @('one https://***@h.example/a', 'two https://***@h.example/b') -Actual $result.Output `
+Assert-Equal -Expected @('one https://***@h.example/a', 'two https://***@h.example/b') -Actual $result.ErrorOutput `
     -Message 'The credential in each line of a reason is hidden'
 
 #───────────────────────────────────────────────────────────────────────────────
 # Act
-$result = & $module $convert @{ ExitCode = 5; Output = 'partial'; TimedOut = $true } $false 7
+$result = & $module $convert @{ ExitCode = 5; Output = 'partial'; TimedOut = $true } 7
 
 # Assert
 Assert-Equal -Expected $true -Actual $result.TimedOut -Message 'A timeout is reported'

@@ -4,17 +4,18 @@ function Get-NotStartedResult {
         Returns the result of a command that could not be started.
     .DESCRIPTION
         Not exported. Started is false, ExitCode is 127, the shell's own
-        "command not found", and the reason is the only output.
+        "command not found", and the reason is in ErrorOutput, where a shell
+        would write it.
     .PARAMETER Reason
         Why the command could not be started, one string for each line. Empty
         and blank lines are dropped; when none is left the reason is "no
         reason was given".
     .OUTPUTS
-        The result as a hashtable with the same keys as
-        ConvertTo-CommandLineResult returns, and Started false.
+        TaffarelJr.ProcessInvocation.CommandLineResult, as
+        New-CommandLineResult makes it.
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
@@ -27,11 +28,5 @@ function Get-NotStartedResult {
         $lines = @('no reason was given')
     }
 
-    return @{
-        Started     = $false
-        ExitCode    = 127
-        Output      = [string[]]$lines
-        ErrorOutput = [string[]]@()
-        TimedOut    = $false
-    }
+    return New-CommandLineResult -Started $false -ExitCode 127 -ErrorOutput $lines
 }
