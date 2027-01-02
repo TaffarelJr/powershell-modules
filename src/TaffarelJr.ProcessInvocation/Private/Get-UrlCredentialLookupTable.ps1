@@ -27,7 +27,8 @@ function Get-UrlCredentialLookupTable {
         The text to index.
     .OUTPUTS
         An object with the characters of the text (Chars), their number
-        (Count) and the tables.
+        (Count) and every table but NextBracketEnd, which only
+        Test-HostAndSlashFollowAt reads.
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

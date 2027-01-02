@@ -6,8 +6,9 @@ function Test-HostAndSlashFollowAt {
     .DESCRIPTION
         Not exported. The test that tells TOKEN@HOST/OWNER/REPO from an e-mail
         address. The host is a bracketed address (an IPv6 literal) or a run of
-        characters that holds no white space, slash, colon, @ or bracket. A
-        colon after it must be followed by digits. The slash then ends it.
+        characters that holds no white space, slash, colon, @ or opening
+        bracket. A colon after it must be followed by digits. The slash then
+        ends it.
     .PARAMETER Char
         The characters of the text.
     .PARAMETER At
