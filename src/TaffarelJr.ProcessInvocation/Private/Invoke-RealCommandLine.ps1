@@ -42,12 +42,13 @@ function Invoke-RealCommandLine {
 
         Assert-BatchFileArgumentHasNoCmdMetacharacter -Program $program -Arguments $Request.Arguments
 
-        Enter-Utf8Console
+        $pin = @{ Held = $false }
         try {
+            Enter-Utf8Console -Pin $pin
             return Invoke-CommandLineProcess -Program $program -Request $Request
         }
         finally {
-            Exit-Utf8Console
+            Exit-Utf8Console -Pin $pin
         }
     }
     finally {
