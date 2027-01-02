@@ -82,12 +82,12 @@ function Invoke-TolerantCommandLine {
         cannot be a variable's and is refused with a throw.
     .PARAMETER TimeoutSeconds
         How long the whole call may take, 1 to 86400 seconds, before the
-        command is killed, along with the processes it started; one whose own
-        parent has already exited may not be found, and then keeps running, and
-        the call gives up on the output it holds open after a short grace. A
-        call that times out reports Ok as false, TimedOut as true, and ExitCode
-        124, the code GNU timeout uses, with whatever the command had printed by
-        then.
+        command is killed, along with the processes it started. One whose own
+        parent has already exited may not be found, and then keeps running.
+        After a short grace the call gives up on the output it holds open and
+        closes it, so anything it writes there later fails. A call that times
+        out reports Ok as false, TimedOut as true, and ExitCode 124, the code
+        GNU timeout uses, with whatever the command had printed by then.
     .PARAMETER Mask
         Values to hide in the verbose line, as Hide-SecretValue hides them, and
         in the message of a throw that names the working directory. Output and

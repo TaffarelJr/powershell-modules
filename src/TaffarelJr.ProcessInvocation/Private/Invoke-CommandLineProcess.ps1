@@ -1,6 +1,7 @@
 using namespace System.Diagnostics
 using namespace System.IO
 using namespace System.Text
+using namespace System.Threading
 using namespace System.Threading.Tasks
 
 function Invoke-CommandLineProcess {
@@ -18,7 +19,8 @@ function Invoke-CommandLineProcess {
         Each of stdout and stderr is a pipe of its own, copied into memory in
         the background as the process writes, so a program that writes a lot is
         never held up by PowerShell, and two pipes cannot deadlock on a full
-        buffer. Standard input is written in the background too.
+        buffer. Standard input is written in the background too. Reading stops
+        when the call ends, whatever still holds a pipe open.
 
         Output is read as UTF-8. A child that encodes to the console's code page
         writes UTF-8 only while the console is pinned to it, which is
@@ -68,11 +70,14 @@ function Invoke-CommandLineProcess {
         return New-NotStartedCommandLineResult -Reason $reason
     }
 
+    $reading = [CancellationTokenSource]::new()
+    $streams = $process.StandardOutput.BaseStream, $process.StandardError.BaseStream
+    $copying = @(
+        $streams[0].CopyToAsync($outputBytes, $reading.Token)
+        $streams[1].CopyToAsync($errorBytes, $reading.Token)
+    )
+
     try {
-        $copying = @(
-            $process.StandardOutput.BaseStream.CopyToAsync($outputBytes)
-            $process.StandardError.BaseStream.CopyToAsync($errorBytes)
-        )
         $writing = [Task]::CompletedTask
         if ($null -ne $Request.StdIn) {
             $writing = $process.StandardInput.WriteAsync($Request.StdIn + [Environment]::NewLine)
@@ -94,6 +99,7 @@ function Invoke-CommandLineProcess {
             }
         }
         finally {
+            Close-ProcessOutput -Output $streams -OutputCopy $copying -Cancellation $reading
             $process.Dispose()
         }
     }
