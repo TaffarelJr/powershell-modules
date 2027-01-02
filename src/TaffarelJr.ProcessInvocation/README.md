@@ -146,8 +146,8 @@ A message that can hold either goes through both.
   and reading its output to the end,
   which a process the command started can hold open after the command exits.
   The processes the command started are killed with it,
-  but one whose own parent has already exited cannot be found
-  and keeps running;
+  but one whose own parent has already exited may not be found,
+  and then keeps running;
   the call gives up on the output it holds open after a short grace.
   A name given to `-Environment` that is empty, blank,
   or holds `=` is refused with a throw,
@@ -199,11 +199,12 @@ A message that can hold either goes through both.
   While the slot holds an object,
   each call goes to its `Respond` method, whatever the command,
   and what that returns is the call's result.
-  An exception `Respond` throws reaches the caller as it is,
-  not as a command that could not be started.
-  A request has `Command` as the caller gave it, `Arguments`, `StdIn`,
-  `WorkingDirectory` in full, `Environment`, and `TimeoutSeconds`,
-  each `$null` when the call did not give it.
+  An exception `Respond` throws reaches the caller;
+  it is not reported as a command that could not be started.
+  A request has `Command` as the caller gave it,
+  `Arguments`, empty when there are none,
+  and `StdIn`, `WorkingDirectory` in full, `Environment`,
+  and `TimeoutSeconds`, each `$null` when the call did not give it.
   It is a copy, and never holds `-Mask`, because a mask is a secret.
   An answer is a dictionary of any kind,
   its keys matched without regard to case,

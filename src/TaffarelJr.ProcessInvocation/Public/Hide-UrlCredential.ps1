@@ -66,7 +66,7 @@ function Hide-UrlCredential {
     process {
         $ErrorActionPreference = 'Stop'
 
-        $spans = @(Get-CredentialSpan -Text $Text)
+        $spans = @(Find-UrlCredentialSpan -Text $Text)
         if ($spans.Count -eq 0) {
             return $Text
         }

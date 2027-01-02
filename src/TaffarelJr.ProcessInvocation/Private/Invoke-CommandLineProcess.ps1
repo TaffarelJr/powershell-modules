@@ -1,6 +1,4 @@
-using namespace System.Collections
 using namespace System.Diagnostics
-using namespace System.Diagnostics.CodeAnalysis
 using namespace System.IO
 using namespace System.Text
 using namespace System.Threading.Tasks
@@ -13,156 +11,81 @@ function Invoke-CommandLineProcess {
     .DESCRIPTION
         Not exported. The program is started through
         System.Diagnostics.Process, which can give it an environment of its own
-        and kill it when its time is up.
+        and kill it when its time is up. However the call ends, stopped with
+        Ctrl+C included, a process still running then is killed rather than
+        left behind.
+
+        Each of stdout and stderr is a pipe of its own, copied into memory in
+        the background as the process writes, so a program that writes a lot is
+        never held up by PowerShell, and two pipes cannot deadlock on a full
+        buffer. Standard input is written in the background too.
 
         Output is read as UTF-8. A child that encodes to the console's code page
         writes UTF-8 only while the console is pinned to it, which is
-        Invoke-CommandLineCapture's job: this function leaves the console alone.
-
-        Each of stdout and stderr is a pipe of its own, copied into memory in
-        the background as the process writes, whatever the loop is doing, so a
-        program that writes a lot is never held up by PowerShell, and two pipes
-        cannot deadlock on a full buffer.
-
-        The wait happens one task at a time, in short slices, so stopping the
-        pipeline, with Ctrl+C say, lands within a moment, and a process still
-        running then is killed rather than left behind. It is never one wait on
-        several tasks: that one misses completions and sleeps out its whole
-        slice.
-
-        The timeout covers the whole call: writing -StdIn, the process itself,
-        and reading its output to the end, which a process it started can hold
-        open after it exits. At the deadline the process is killed along with
-        the processes still traceable to it, and the output read so far is
-        kept. A process that outlived its own parent cannot be traced, so it is
-        left running; the call gives up on the output it holds open after a
-        short grace.
+        Invoke-RealCommandLine's job: this function leaves the console alone.
 
         The process starts in PowerShell's current location, which the caller
         sets before the call.
     .PARAMETER Program
         The full path of the program, as Find-ProgramPath returns it.
-    .PARAMETER Arguments
-        One element for each argument.
-    .PARAMETER StdIn
-        Written to the process, followed by a line break, and closed. A process
-        that exits without reading it all is not a failure. Omit it and the
+    .PARAMETER Request
+        The call, as New-CommandLineRequest makes it. StdIn is written to the
+        process, followed by a line break, and closed. When StdIn is $null the
         process gets an input that is already at its end, so a tool that asks a
-        question reads no answer instead of waiting on the console.
-    .PARAMETER Environment
-        Variables set for the process alone, over a copy of this process's. A
-        $null value removes one.
-    .PARAMETER TimeoutSeconds
-        How long the whole call may take before the process is killed. Zero
-        waits for ever.
-    .PARAMETER KillGraceMilliseconds
-        How long a killed process is given to close its output pipes before the
-        call gives up on the output still held open.
+        question reads no answer instead of waiting on the console. Command and
+        WorkingDirectory are not read.
     .OUTPUTS
         TaffarelJr.ProcessInvocation.CommandLineResult, as
         New-CommandLineResult makes it. A process that could not be started has
         Started $false, ExitCode 127, and the reason as ErrorOutput; a
-        timed-out one has TimedOut $true and ExitCode 124, the code GNU timeout
-        uses.
+        timed-out one has TimedOut $true, ExitCode 124, the code GNU timeout
+        uses, and the output read so far.
     #>
-    [SuppressMessageAttribute(
-        'PSAvoidUsingEmptyCatchBlock',
-        '',
-        Justification = 'A process may exit without reading its input; that is not a failure.')]
     [CmdletBinding()]
     [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
     param(
         [Parameter(Mandatory)]
         [string]$Program,
 
-        [AllowEmptyCollection()]
-        [AllowEmptyString()]
-        [string[]]$Arguments = @(),
-
-        [string]$StdIn,
-
-        [IDictionary]$Environment,
-
-        [int]$TimeoutSeconds,
-
-        [ValidateRange('NonNegative')]
-        [int]$KillGraceMilliseconds = 2000
+        [Parameter(Mandatory)]
+        [PSCustomObject]$Request
     )
 
     $startInfo = @{
-        Program   = $Program
-        Arguments = $Arguments
+        Program     = $Program
+        Arguments   = $Request.Arguments
+        Environment = $Request.Environment
     }
-    if ($Environment) {
-        $startInfo.Environment = $Environment
-    }
-
     $info = Get-CommandLineStartInfo @startInfo
+    $outputBytes = [MemoryStream]::new()
+    $errorBytes = [MemoryStream]::new()
+
     try {
         $process = [Process]::Start($info)
     }
     catch {
         $reason = Hide-UrlCredential -Text ($_.Exception.InnerException ?? $_.Exception).Message
-        return Get-NotStartedResult -Reason $reason
+        return New-NotStartedCommandLineResult -Reason $reason
     }
 
-    $outputBytes = [MemoryStream]::new()
-    $errorBytes = [MemoryStream]::new()
     try {
-        $clock = [Stopwatch]::StartNew()
-        $deadline = if ($TimeoutSeconds -gt 0) { $TimeoutSeconds * 1000L } else { [long]::MaxValue }
-        $timedOut = $false
-        $exited = $process.WaitForExitAsync()
-        $copies = @(
+        $copying = @(
             $process.StandardOutput.BaseStream.CopyToAsync($outputBytes)
             $process.StandardError.BaseStream.CopyToAsync($errorBytes)
         )
-
-        $writing = $null
-        if ($PSBoundParameters.ContainsKey('StdIn')) {
-            $writing = $process.StandardInput.WriteAsync($StdIn + [Environment]::NewLine)
-        }
-        else {
-            $process.StandardInput.Close()
+        $writing = [Task]::CompletedTask
+        if ($null -ne $Request.StdIn) {
+            $writing = $process.StandardInput.WriteAsync($Request.StdIn + [Environment]::NewLine)
         }
 
-        while ($true) {
-            if ($null -ne $writing -and $writing.IsCompleted) {
-                $writing = $null
-                try {
-                    $process.StandardInput.Close()
-                }
-                catch [IOException] {
-                    # The process exited without reading all of its input,
-                    # which it is entitled to do.
-                }
-            }
-
-            $tasks = @($writing, $exited, $copies[0], $copies[1])
-            $pending = $tasks.Where({ $null -ne $_ -and -not $_.IsCompleted })
-            if ($pending.Count -eq 0) {
-                break
-            }
-
-            if ($clock.ElapsedMilliseconds -ge $deadline) {
-                # Killing closes the pipes, so a short grace collects what was
-                # still in them; a pipe still open after it is held by a
-                # process the kill could not reach, and is given up on.
-                if ($timedOut) {
-                    break
-                }
-
-                $timedOut = $true
-                $process.Kill($true)
-
-                $deadline = $clock.ElapsedMilliseconds + $KillGraceMilliseconds
-                continue
-            }
-
-            $null = [Task]::WaitAny([Task[]]@($pending[0]), 100)
+        $wait = @{
+            Process        = $process
+            InputWrite     = $writing
+            OutputCopy     = $copying
+            TimeoutSeconds = $Request.TimeoutSeconds
         }
-
-        $exitCode = if ($timedOut) { 124 } else { $process.ExitCode }
+        $inTime = Wait-ProcessOrKillAtDeadline @wait
+        $exitCode = $inTime ? $process.ExitCode : 124
     }
     finally {
         try {
@@ -181,7 +104,7 @@ function Invoke-CommandLineProcess {
         ExitCode    = $exitCode
         Output      = @(Split-CommandLineOutputLine -Text $decoder.GetString($outputBytes.ToArray()))
         ErrorOutput = @(Split-CommandLineOutputLine -Text $decoder.GetString($errorBytes.ToArray()))
-        TimedOut    = $timedOut
+        TimedOut    = -not $inTime
     }
 
     return New-CommandLineResult @result

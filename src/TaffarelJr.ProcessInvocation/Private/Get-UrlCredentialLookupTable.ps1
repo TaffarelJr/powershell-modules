@@ -1,4 +1,4 @@
-function Get-UrlScan {
+function Get-UrlCredentialLookupTable {
     <#
     .SYNOPSIS
         Indexes text so that each rule for a URL credential can be answered at
@@ -27,7 +27,8 @@ function Get-UrlScan {
         The text to index.
     .OUTPUTS
         An object with the characters of the text (Chars), their number
-        (Count) and the tables.
+        (Count) and every table but NextBracketEnd, which only
+        Test-HostAndSlashFollowAt reads.
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
@@ -78,7 +79,7 @@ function Get-UrlScan {
         }
 
         $previousAt[$index + 1] = $index
-        if (Test-HostAfterAt -Char $chars -At $index -NextBracketEnd $nextBracketEnd) {
+        if (Test-HostAndSlashFollowAt -Char $chars -At $index -NextBracketEnd $nextBracketEnd) {
             $previousHostAt[$index + 1] = $index
         }
     }

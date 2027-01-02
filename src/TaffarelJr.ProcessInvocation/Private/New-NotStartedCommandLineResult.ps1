@@ -1,4 +1,6 @@
-function Get-NotStartedResult {
+using namespace System.Diagnostics.CodeAnalysis
+
+function New-NotStartedCommandLineResult {
     <#
     .SYNOPSIS
         Returns the result of a command that could not be started.
@@ -16,6 +18,10 @@ function Get-NotStartedResult {
     #>
     [CmdletBinding()]
     [OutputType('TaffarelJr.ProcessInvocation.CommandLineResult')]
+    [SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions',
+        '',
+        Justification = 'Builds an object in memory; nothing outside the process changes.')]
     param(
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]

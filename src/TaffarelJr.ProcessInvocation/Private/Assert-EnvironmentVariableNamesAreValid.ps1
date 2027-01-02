@@ -1,6 +1,6 @@
 using namespace System.Collections
 
-function Assert-CommandLineEnvironment {
+function Assert-EnvironmentVariableNamesAreValid {
     <#
     .SYNOPSIS
         Throws when an environment holds a name that cannot be a variable's.

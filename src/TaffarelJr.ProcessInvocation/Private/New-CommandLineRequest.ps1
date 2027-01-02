@@ -4,14 +4,17 @@ using namespace System.Diagnostics.CodeAnalysis
 function New-CommandLineRequest {
     <#
     .SYNOPSIS
-        Returns the request a fake is asked to answer: the call as the caller
-        made it.
+        Returns one call as an object: what a fake is asked to answer, and what
+        a real program is run from.
     .DESCRIPTION
-        Not exported. What a fake reads is a copy, so changing it changes
-        nothing for the call or the caller: Command (as the caller gave it),
-        Arguments, StdIn, WorkingDirectory (resolved, in full), Environment (a
-        copy of what the call set) and TimeoutSeconds, each $null when the call
-        did not give it. -Mask is not part of it, because a mask is a secret.
+        Not exported. It is a copy, so a fake that changes it changes nothing
+        for the caller: Command (as the caller gave it), Arguments (empty when
+        there are none), and StdIn, WorkingDirectory (resolved, in full),
+        Environment and TimeoutSeconds, each $null when the call did not give
+        it. -Mask is not part of it, because a mask is a secret.
+
+        The names in Environment ignore case on Windows alone, as the system's
+        own do.
     .PARAMETER Command
         The command as the caller gave it.
     .PARAMETER Arguments
@@ -33,6 +36,10 @@ function New-CommandLineRequest {
         'PSUseShouldProcessForStateChangingFunctions',
         '',
         Justification = 'Builds an object in memory; nothing outside the process changes.')]
+    [SuppressMessageAttribute(
+        'PSUseLiteralInitializerForHashtable',
+        '',
+        Justification = 'Case counts in a variable''s name off Windows, and a literal always ignores it.')]
     param(
         [Parameter(Mandatory)]
         [string]$Command,
@@ -68,7 +75,8 @@ function New-CommandLineRequest {
     }
 
     if ($null -ne $Environment) {
-        $copy = @{}
+        $nameComparer = $IsWindows ? [StringComparer]::OrdinalIgnoreCase : [StringComparer]::Ordinal
+        $copy = [hashtable]::new($nameComparer)
         foreach ($variable in $Environment.GetEnumerator()) {
             $copy[$variable.Key] = $variable.Value
         }

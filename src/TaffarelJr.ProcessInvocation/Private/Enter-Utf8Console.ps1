@@ -34,7 +34,7 @@ function Enter-Utf8Console {
     [CmdletBinding()]
     param()
 
-    $gate = Get-ConsoleEncodingGate
+    $gate = $script:ConsoleEncodingGate
     [Monitor]::Enter($gate)
     try {
         if ($gate.Depth -eq 0) {

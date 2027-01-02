@@ -83,10 +83,10 @@ function Invoke-TolerantCommandLine {
     .PARAMETER TimeoutSeconds
         How long the whole call may take, 1 to 86400 seconds, before the
         command is killed, along with the processes it started; one whose own
-        parent has already exited cannot be found and keeps running, and the
-        call gives up on the output it holds open after a short grace. A call
-        that times out reports Ok as false, TimedOut as true, and ExitCode 124,
-        the code GNU timeout uses, with whatever the command had printed by
+        parent has already exited may not be found, and then keeps running, and
+        the call gives up on the output it holds open after a short grace. A
+        call that times out reports Ok as false, TimedOut as true, and ExitCode
+        124, the code GNU timeout uses, with whatever the command had printed by
         then.
     .PARAMETER Mask
         Values to hide in the verbose line, as Hide-SecretValue hides them, and
@@ -164,18 +164,18 @@ function Invoke-TolerantCommandLine {
         $Argument = @()
     }
 
-    $capture = @{
+    $call = @{
         Command   = $Command
         Arguments = $Argument
         Mask      = $masks
     }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
-            $capture[$name] = $PSBoundParameters[$name]
+            $call[$name] = $PSBoundParameters[$name]
         }
     }
 
-    $result = Invoke-CommandLineCapture @capture
+    $result = Invoke-CommandLineAfterCheck @call
     $global:LASTEXITCODE = 0
 
     return $result

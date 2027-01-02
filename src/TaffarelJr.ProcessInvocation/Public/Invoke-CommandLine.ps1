@@ -92,8 +92,8 @@ function Invoke-CommandLine {
         How long the whole call may take, 1 to 86400 seconds, before the
         command is killed, along with the processes it started, and the call
         throws, leaving $LASTEXITCODE at 124. One whose own parent has already
-        exited cannot be found and keeps running, and the call gives up on the
-        output it holds open after a short grace.
+        exited may not be found, and then keeps running, and the call gives up
+        on the output it holds open after a short grace.
     .PARAMETER Mask
         Values to hide wherever this command shows them: in the failure message
         - the activity, each word of the command line, the reason, and each
@@ -178,18 +178,18 @@ function Invoke-CommandLine {
         $Argument = @()
     }
 
-    $capture = @{
+    $call = @{
         Command   = $Command
         Arguments = $Argument
         Mask      = $masks
     }
     foreach ($name in 'Environment', 'StdIn', 'TimeoutSeconds', 'WorkingDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
-            $capture[$name] = $PSBoundParameters[$name]
+            $call[$name] = $PSBoundParameters[$name]
         }
     }
 
-    $result = Invoke-CommandLineCapture @capture
+    $result = Invoke-CommandLineAfterCheck @call
     $global:LASTEXITCODE = $result.ExitCode
     if (-not $result.Ok) {
         $failure = @{

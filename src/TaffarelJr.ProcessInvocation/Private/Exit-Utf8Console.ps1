@@ -13,7 +13,7 @@ function Exit-Utf8Console {
     [CmdletBinding()]
     param()
 
-    $gate = Get-ConsoleEncodingGate
+    $gate = $script:ConsoleEncodingGate
     [Monitor]::Enter($gate)
     try {
         $gate.Depth--

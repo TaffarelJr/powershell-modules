@@ -35,7 +35,7 @@ function Write-CommandLineVerboseLine {
         return
     }
 
-    $line = Format-CommandLine -Command $Command -Arguments $Arguments -Mask $Mask
+    $line = Format-CommandLineWithSecretsHidden -Command $Command -Arguments $Arguments -Mask $Mask
     if ($WorkingDirectory) {
         $folder = Hide-CommandLineSecret -Text $WorkingDirectory -Mask $Mask
         $line += " (in $folder)"

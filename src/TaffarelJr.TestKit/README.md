@@ -195,8 +195,9 @@ with both values written as compact JSON:
   `@{ Command = 'git' }`.
 - `Calls` holds one record for each call, to any command,
   in the order they arrived:
-  `Command`, as the code gave it, `Arguments`, `StdIn`, `WorkingDirectory`,
-  `Environment`, and `TimeoutSeconds`, each `$null` when the call did not give it,
+  `Command`, as the code gave it, `Arguments`, empty when there are none,
+  and `StdIn`, `WorkingDirectory`, `Environment`, and `TimeoutSeconds`,
+  each `$null` when the call did not give it,
   so a test of code that passes a secret in `Environment` uses a fake one.
   The fake is gone when the block ends, also when it throws.
   A block cannot be nested:

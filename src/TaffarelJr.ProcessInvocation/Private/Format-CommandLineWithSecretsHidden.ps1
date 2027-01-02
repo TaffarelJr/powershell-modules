@@ -1,4 +1,4 @@
-function Format-CommandLine {
+function Format-CommandLineWithSecretsHidden {
     <#
     .SYNOPSIS
         Returns a command and its arguments as one line PowerShell can read
