@@ -44,7 +44,7 @@ function Read-TestResult {
 
     if (-not $Record.Started) {
         $verdict = 'NotStarted'
-        $reason = $Record.Failure ?? ($output -join ' ')
+        $reason = $Record.Failure ?? (@($Record.ErrorOutput) -join ' ')
     }
     elseif ($Record.TimedOut) {
         $verdict = 'TimedOut'
