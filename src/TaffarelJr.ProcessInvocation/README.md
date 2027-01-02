@@ -148,7 +148,8 @@ A message that can hold either goes through both.
   The processes the command started are killed with it,
   but one whose own parent has already exited may not be found,
   and then keeps running;
-  the call gives up on the output it holds open after a short grace.
+  after a short grace the call gives up on the output it holds open
+  and closes it, so anything it writes there later fails.
   A name given to `-Environment` that is empty, blank,
   or holds `=` is refused with a throw,
   and the values of `-Environment` are never shown.

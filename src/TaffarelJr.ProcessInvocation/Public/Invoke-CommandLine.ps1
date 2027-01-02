@@ -92,8 +92,9 @@ function Invoke-CommandLine {
         How long the whole call may take, 1 to 86400 seconds, before the
         command is killed, along with the processes it started, and the call
         throws, leaving $LASTEXITCODE at 124. One whose own parent has already
-        exited may not be found, and then keeps running, and the call gives up
-        on the output it holds open after a short grace.
+        exited may not be found, and then keeps running. After a short grace
+        the call gives up on the output it holds open and closes it, so
+        anything it writes there later fails.
     .PARAMETER Mask
         Values to hide wherever this command shows them: in the failure message
         - the activity, each word of the command line, the reason, and each

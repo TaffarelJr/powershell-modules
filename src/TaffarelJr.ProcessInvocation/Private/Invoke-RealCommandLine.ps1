@@ -30,11 +30,13 @@ function Invoke-RealCommandLine {
     )
 
     $hasOwnLocation = $null -ne $Request.WorkingDirectory
-    if ($hasOwnLocation) {
-        Push-Location -LiteralPath $Request.WorkingDirectory
-    }
-
+    $callerLocation = Get-Location
     try {
+        # Inside the try, so a call stopped as the location moves goes back.
+        if ($hasOwnLocation) {
+            Set-Location -LiteralPath $Request.WorkingDirectory
+        }
+
         $program = Find-ProgramPath -Command $Request.Command
         if (-not $program) {
             return New-NotStartedCommandLineResult -Reason (Get-ProgramNotFoundReason -Command $Request.Command)
@@ -42,17 +44,18 @@ function Invoke-RealCommandLine {
 
         Assert-BatchFileArgumentHasNoCmdMetacharacter -Program $program -Arguments $Request.Arguments
 
-        Enter-Utf8Console
+        $pin = @{ Held = $false }
         try {
+            Enter-Utf8Console -Pin $pin
             return Invoke-CommandLineProcess -Program $program -Request $Request
         }
         finally {
-            Exit-Utf8Console
+            Exit-Utf8Console -Pin $pin
         }
     }
     finally {
         if ($hasOwnLocation) {
-            Pop-Location
+            Set-Location -LiteralPath $callerLocation.Path
         }
     }
 }

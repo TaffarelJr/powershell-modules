@@ -101,6 +101,98 @@ function Get-ProcessNamedInFile {
     throw "No process id was written to '$Path' in time."
 }
 
+function Stop-CallAfterCommand {
+    <#
+    .SYNOPSIS
+        Runs a command line in a runspace of its own, and stops it at the
+        moment one command inside the module has done its work.
+    .DESCRIPTION
+        As Ctrl+C would at that moment. The command is wrapped, inside that
+        runspace's copy of the module, in one that waits after it until the
+        pipeline is being stopped.
+    .PARAMETER ModulePath
+        The manifest of ProcessInvocation.
+    .PARAMETER CommandName
+        The command to stop after: one of the module's own, or a cmdlet.
+    .PARAMETER WorkingDirectory
+        The -WorkingDirectory of the call.
+    .OUTPUTS
+        An object with Before and After, where the runspace was before the call
+        and is after it.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions',
+        '',
+        Justification = 'Stops only a pipeline it started itself.')]
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ModulePath,
+
+        [Parameter(Mandatory)]
+        [string]$CommandName,
+
+        [Parameter(Mandatory)]
+        [string]$WorkingDirectory
+    )
+
+    $where = {
+        param($Shell)
+        $Shell.Commands.Clear()
+        $Shell.AddScript('(Get-Location).Path').Invoke()[0]
+    }
+    $finished = [System.Threading.ManualResetEventSlim]::new()
+    $stopping = [System.Threading.ManualResetEventSlim]::new()
+    $shell = [powershell]::Create()
+    try {
+        $null = $shell.AddScript({
+                param($ModulePath, $CommandName, $Finished, $Stopping)
+                $module = Import-Module $ModulePath -PassThru
+                & $module {
+                    $name, $done, $resume = $args
+                    $real = Get-Command -Name $name
+                    if ($real -is [System.Management.Automation.FunctionInfo]) {
+                        $real = $real.ScriptBlock
+                    }
+
+                    Set-Item -LiteralPath "function:script:$name" -Value {
+                        & $real @args
+                        $done.Set()
+                        $resume.Wait()
+                    }.GetNewClosure()
+                } $CommandName $Finished $Stopping
+            }).AddArgument($ModulePath).AddArgument($CommandName).AddArgument($finished).AddArgument($stopping).Invoke()
+        $before = & $where $shell
+
+        $shell.Commands.Clear()
+        $null = $shell.AddCommand('Invoke-TolerantCommandLine').AddParameter('Command', 'pwsh')
+        $null = $shell.AddParameter('WorkingDirectory', $WorkingDirectory)
+        $null = $shell.BeginInvoke()
+        if (-not $finished.Wait(30000)) {
+            throw "The call never ran $CommandName."
+        }
+
+        $stop = $shell.BeginStop($null, $null)
+        while ($shell.InvocationStateInfo.State -ne 'Stopping') {
+            [System.Threading.Thread]::Sleep(10)
+        }
+
+        $stopping.Set()
+        $shell.EndStop($stop)
+        $after = & $where $shell
+    }
+    finally {
+        $stopping.Set()
+        $shell.Dispose()
+    }
+
+    return [PSCustomObject]@{
+        Before = $before
+        After  = $after
+    }
+}
+
 function Use-FakeInSlot {
     <#
     .SYNOPSIS
