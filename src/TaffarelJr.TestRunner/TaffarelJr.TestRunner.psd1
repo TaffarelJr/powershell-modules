@@ -11,7 +11,7 @@
 
     RequiredModules      = @(
         @{ ModuleName = 'TaffarelJr.ConsoleOutput'; ModuleVersion = '0.1.0' }
-        @{ ModuleName = 'TaffarelJr.ProcessInvocation'; ModuleVersion = '0.1.0' }
+        @{ ModuleName = 'TaffarelJr.ProcessInvocation'; ModuleVersion = '0.2.0' }
         @{ ModuleName = 'TaffarelJr.Tally'; ModuleVersion = '0.1.0' }
     )
 

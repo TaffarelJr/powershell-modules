@@ -69,7 +69,6 @@ function Invoke-TestWorker {
                 $call = @{
                     Argument         = '-NoProfile', '-NonInteractive', '-File', $file.Path
                     Command          = $using:Program
-                    SeparateStderr   = $true
                     TimeoutSeconds   = $file.TimeoutSeconds
                     Verbose          = $false
                     WorkingDirectory = [System.IO.Path]::GetDirectoryName($file.Path)
