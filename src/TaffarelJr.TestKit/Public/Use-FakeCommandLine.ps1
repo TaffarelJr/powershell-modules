@@ -34,10 +34,11 @@ function Use-FakeCommandLine {
         way, with & or Start-Process, or outside the block, runs for real.
 
         The result's Calls holds one record for each call, to any command, in
-        the order they arrived: Command (as the code gave it), Arguments,
-        StdIn, WorkingDirectory (in full), Environment (a copy) and
-        TimeoutSeconds, each $null when the call did not give it. Use fake
-        values for a secret: Environment holds what the call gave.
+        the order they arrived: Command (as the code gave it), Arguments (empty
+        when there are none), and StdIn, WorkingDirectory (in full),
+        Environment (a copy) and TimeoutSeconds, each $null when the call did
+        not give it. Use fake values for a secret: Environment holds what the
+        call gave.
 
         This needs TaffarelJr.ProcessInvocation 0.2.0 or later to be loaded
         before the call. It stops with an error, before the block runs, when
